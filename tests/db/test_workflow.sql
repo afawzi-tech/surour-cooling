@@ -5,9 +5,9 @@
 \set S '00000000-0000-0000-0000-0000000000b2'
 \set T '00000000-0000-0000-0000-0000000000c3'
 
-insert into public.crews (id, name, kind) values ('11111111-1111-1111-1111-111111111111', 'فرقة الاختبار', 'internal');
-insert into public.crews (id, name, kind) values ('22222222-2222-2222-2222-222222222222', 'فرقة أخرى', 'internal');
-update public.profiles set crew_id = '11111111-1111-1111-1111-111111111111' where id = :'T';
+-- الفني يعمل وحده: منفّذه يُنشأ على الخادم مع حسابه. ومنفّذ آخر: مقاول
+select crew_id as tc from public.profiles where id = :'T' \gset
+insert into public.crews (id, name, kind) values ('22222222-2222-2222-2222-222222222222', 'مقاول آخر', 'contractor');
 insert into public.projects (id, client) values ('33333333-3333-3333-3333-333333333333', 'مشروع المراحل');
 create temp table ids (k text primary key, v uuid);
 grant select, insert on ids to authenticated;
@@ -15,7 +15,7 @@ grant select, insert on ids to authenticated;
 -- ---- المشرف يبدأ مرحلة: تاريخ البدء يُملأ على الخادم ----
 select pg_temp.login(:'S');
 insert into public.project_stages (project_id, checkpoint, status, crew_id)
-values ('33333333-3333-3333-3333-333333333333', 'site_ready', 'in_progress', '11111111-1111-1111-1111-111111111111');
+values ('33333333-3333-3333-3333-333333333333', 'site_ready', 'in_progress', :'tc');
 select pg_temp.ok((select start_date = public.today_iq() and end_date is null and updated_by = :'S'
   from public.project_stages where project_id = '33333333-3333-3333-3333-333333333333' and checkpoint = 'site_ready'), 'جارية تملأ تاريخ البدء ومن عدّل');
 insert into public.project_stages (project_id, checkpoint, status, crew_id)
@@ -52,7 +52,7 @@ select pg_temp.login(:'S');
 select pg_temp.expect_error(format($$select public.review_stage_request(%L, false, '  ')$$, (select v from ids where k = 'req1')), 'رفض بلا سبب');
 select public.review_stage_request((select v from ids where k = 'req1'), true);
 select pg_temp.ok((select status = 'done' and end_date = public.today_iq() from public.project_stages where project_id = '33333333-3333-3333-3333-333333333333' and checkpoint = 'site_ready'), 'الموافقة تكمل المرحلة');
-select pg_temp.ok((select status = 'in_progress' and crew_id = '11111111-1111-1111-1111-111111111111'
+select pg_temp.ok((select status = 'in_progress' and crew_id = :'tc'
   from public.project_stages where project_id = '33333333-3333-3333-3333-333333333333' and checkpoint = 'equipment_set'), 'المرحلة التالية بدأت وبقيت مع الفرقة');
 select pg_temp.expect_error(format($$select public.review_stage_request(%L, true)$$, (select v from ids where k = 'req1')), 'مراجعة الطلب مرتين');
 reset role;

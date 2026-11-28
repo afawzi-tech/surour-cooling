@@ -2,7 +2,7 @@
    أداء الفنيين
    الأرقام من دالة tech_performance على الخادم: المدير والمشرف يرون الكل، والفني يرى أداءه فقط.
    "من سجّل القراءة" يُملأ على الخادم لكل قسم (ضغط، فاكيوم، شحن) في test_records.
-   الفشل وNCR تُحسب على من سجّل قراءة ذاك الفحص، وأرقام الفرقة تظهر بجانبها.
+   الفشل وNCR تُحسب على من سجّل قراءة ذاك الفحص، وأرقام المراحل المسندة له تظهر بجانبها (الفني يعمل وحده).
    ========================================================== */
 (() => {
   'use strict';
@@ -30,7 +30,7 @@
   const cnt = (n, one, two, few) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${num(n)} ${few}` : `${num(n)} ${one}`);
   const crewName = (id) => S.crews.find((c) => c.id === id)?.name || null;
 
-  // أداء الفرقة في الفترة: مراحل المشاريع المسندة لها (اكتملت في الفترة) ووحدات المجمّعات
+  // مراحل الفني في الفترة: مراحل المشاريع المسندة له (اكتملت في الفترة) ووحدات المجمّعات
   function teamStats(crewId, r) {
     const st = { done: 0, ip: 0, days: [], afterDue: 0, failing: 0, units: 0 };
     if (!crewId) return st;
@@ -75,11 +75,11 @@
       h('div', { class: 'cc-top' },
         h('a', { href: '#/techs/' + x.user_id, class: 'tp-name' }, h('b', null, x.full_name || 'بدون اسم')),
         h('small', { class: 'chip' }, x.active ? ROLE_AR[x.role] : 'غير مفعّل')),
-      h('p', null, cn ? 'الفرقة: ' + cn : 'بلا فرقة', ' · ', x.last_at ? 'آخر نشاط ' + date(x.last_at) : 'لا نشاط بعد'),
+      h('p', null, x.last_at ? 'آخر نشاط ' + date(x.last_at) : 'لا نشاط بعد'),
       personalStats(x),
       h('p', { class: 'small' }, `القراءات: ضغط ${num(x.pressure)}، فاكيوم ${num(x.vacuum)}، شحن ${num(x.charge)}`
         + (x.results ? ` · اعتمد ${num(x.results)} نتيجة` : '')),
-      cn ? h('p', { class: 'small' }, `فرقته: ${t.done ? cnt(t.done, 'مرحلة مكتملة', 'مرحلتان مكتملتان', 'مراحل مكتملة') + '، متوسط المرحلة ' + A.daysAr(t.avg) : 'لا مراحل مكتملة في الفترة'}`
+      cn ? h('p', { class: 'small' }, `مراحله: ${t.done ? cnt(t.done, 'مرحلة مكتملة', 'مرحلتان مكتملتان', 'مراحل مكتملة') + '، متوسط المرحلة ' + A.daysAr(t.avg) : 'لا مراحل مكتملة في الفترة'}`
         + (x.team_ncrs ? `، وعليها ${x.team_ncrs === 1 ? 'تقرير NCR واحد' : num(x.team_ncrs) + ' NCR'}` : '')) : null,
       h('a', { href: '#/techs/' + x.user_id, class: 'link small' }, 'التفاصيل'));
   }
@@ -98,10 +98,10 @@
       h('div', { class: 'row between' }, periodBar(),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: showAll, onChange: (e) => { S._tall = e.target.checked; A.render(); } }), ' عرض المشرفين والمدير أيضاً')),
       h('p', { class: 'd2-note' }, sum.readings ? `${cnt(sum.readings, 'قراءة', 'قراءتان', 'قراءات')} في ${PERIODS.find((p) => p[0] === period())[1]}، فشل منها ${num(sum.failed)} (${pct(sum.failed, sum.readings)})، وعليها ${num(sum.ncrs)} NCR.` : `لا قراءات في ${PERIODS.find((p) => p[0] === period())[1]}.`),
-      noCrew.length && A.isAdmin() ? h('p', { class: 'calm' }, `${num(noCrew.length)} فني بلا فرقة: ${noCrew.map((x) => x.full_name).join('، ')}. اختر فرقته من `, h('a', { href: '#/users', class: 'link' }, 'صفحة المستخدمين'), '.') : null,
+      noCrew.length && A.isAdmin() ? h('p', { class: 'calm' }, `${num(noCrew.length)} فني حسابه غير مربوط بقائمة الفنيين: ${noCrew.map((x) => x.full_name).join('، ')}. افتح حسابه من `, h('a', { href: '#/crews/internal', class: 'link' }, 'صفحة الفنيين والمقاولين'), ' واحفظه مرة.') : null,
       rows.length ? h('ul', { class: 'crew-cards' }, rows.map((x) => card(x, rng)))
-        : A.empty('لا يوجد فنيون بعد', 'أضفهم من صفحة المستخدمين.'),
-      h('p', { class: 'd2-note muted small' }, '"قراءة" = قسم واحد (ضغط أو فاكيوم أو شحن) في وحدة واحدة، ويُحسب لآخر من غيّره. "فشلت" = نتيجة ذاك الفحص فاشلة. NCR = تقارير عدم المطابقة على فحص سجّل قراءته. "يوم للمرحلة" لفرقته من مراحل المشاريع المكتملة في الفترة.'));
+        : A.empty('لا يوجد فنيون بعد', 'أضفهم من صفحة الفنيين والمقاولين.'),
+      h('p', { class: 'd2-note muted small' }, '"قراءة" = قسم واحد (ضغط أو فاكيوم أو شحن) في وحدة واحدة، ويُحسب لآخر من غيّره. "فشلت" = نتيجة ذاك الفحص فاشلة. NCR = تقارير عدم المطابقة على فحص سجّل قراءته. "يوم للمرحلة" من مراحل المشاريع المسندة له والمكتملة في الفترة.'));
   }
 
   /* ---------- صفحة فني واحد ---------- */
@@ -156,7 +156,7 @@
       A.isStaff() ? h('a', { href: '#/techs', class: 'link small' }, '→ كل الفنيين') : null,
       h('div', { class: 'row between' },
         h('h1', null, me ? 'أدائي' : x.full_name),
-        h('span', { class: 'chip' }, (x.active ? ROLE_AR[x.role] : 'غير مفعّل') + (cn ? ' · ' + cn : ' · بلا فرقة'))),
+        h('span', { class: 'chip' }, x.active ? ROLE_AR[x.role] : 'غير مفعّل')),
       periodBar(),
       h('section', { class: 'card' }, h('h2', null, me ? 'شغلي' : 'شغله'),
         personalStats(x),
@@ -164,7 +164,7 @@
           + ` · تقارير المراحل: ${num(x.reports_approved)} مقبولة، ${num(x.reports_rejected)} مرفوضة`
           + (x.results ? ` · اعتمد ${num(x.results)} نتيجة فحص` : '')),
         x.last_at ? h('p', { class: 'muted small' }, 'آخر نشاط: ' + dateTime(x.last_at)) : null),
-      h('section', { class: 'card' }, h('h2', null, cn ? 'الفرقة: ' + cn : 'الفرقة'),
+      h('section', { class: 'card' }, h('h2', null, me ? 'المراحل المسندة لي' : 'المراحل المسندة له'),
         cn ? [h('dl', { class: 'perf' },
           stat(num(t.done), 'مرحلة مكتملة'),
           stat(num(t.ip), 'جارية الآن'),
@@ -172,8 +172,8 @@
           stat(num(t.afterDue), 'بعد موعد التسليم', t.afterDue > 0),
           stat(num(x.team_ncrs), x.team_ncrs_open ? `NCR، مفتوحة ${num(x.team_ncrs_open)}` : 'NCR', x.team_ncrs_open > 0)),
         t.units ? h('p', { class: 'small' }, `في المجمّعات: ${num(t.units)} وحدة، فيها فشل الآن ${num(t.failing)}.`) : null,
-        A.isStaff() ? h('a', { href: '#/crews', class: 'link small' }, 'صفحة الفرق') : null]
-          : h('p', { class: 'calm muted' }, A.isAdmin() ? 'لم تُحدَّد فرقته. اخترها من صفحة الفرق والمقاولين.' : 'لم تُحدَّد الفرقة بعد. يحدّدها المدير.')),
+        A.isStaff() ? h('a', { href: '#/crews/internal', class: 'link small' }, 'صفحة الفنيين والمقاولين') : null]
+          : h('p', { class: 'calm muted' }, 'الحساب غير مربوط بقائمة الفنيين بعد.')),
       box);
   }
 

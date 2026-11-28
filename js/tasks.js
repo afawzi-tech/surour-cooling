@@ -345,7 +345,7 @@
           h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: F.late, onChange: (e) => { F.late = e.target.checked; A.render(); } }), ` المتأخرة فقط (${num(lateN)})`),
           Object.keys(TF_DEFAULT).some((k) => k !== 'who' && F[k] !== TF_DEFAULT[k]) || (staff && F.who)
             ? h('button', { type: 'button', class: 'btn ghost sm', onClick: () => { S._tf = { ...TF_DEFAULT, who: staff ? '' : S.user.id }; A.render(); } }, 'مسح التصفية') : null),
-        // الفني: مراحل فرقته الحالية للتبليغ عنها (كانت في اللوحة)
+        // الفني: مراحله الحالية للتبليغ عنها (كانت في اللوحة)
         !staff && window.Reports ? h('div', { class: 'tk-crew' }, window.Reports.homeBox()) : null,
         board(list, { showProject: true }),
         !staff && !list.length ? h('p', { class: 'muted' }, 'لا مهام مسندة لك الآن.') : null);

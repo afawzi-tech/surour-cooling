@@ -79,22 +79,22 @@
   };
 
   /* ==========================================================
-     مراحل العمل: المشروع كله يمرّ بالمراحل الـ13 بالترتيب
+     مراحل العمل: المشروع كله يمرّ بالمراحل الـ14 بالترتيب
      ابدأ ← أكملت ← تبدأ التالية وحدها. التواريخ تُملأ على الخادم.
      ========================================================== */
   const ST_CLS = { not_started: 'ns', in_progress: 'ip', done: 'dn', na: 'na' };
   const daysAgo = (d) => Math.max(0, Math.round((new Date(today()) - new Date(d)) / 86400000));
   const sinceText = (d) => { const n = daysAgo(d); return n === 0 ? 'اليوم' : n === 1 ? 'منذ يوم' : n === 2 ? 'منذ يومين' : n <= 10 ? `منذ ${num(n)} أيام` : `منذ ${num(n)} يوماً`; };
 
-  // قائمة الفرق الفعّالة (مع الفرقة الحالية حتى لو أصبحت غير فعّالة)
+  // قائمة المنفّذين الفعّالين (مع الحالي حتى لو أصبح غير فعّال)
   function crewSelect(cur) {
     const list = S.crews.filter((c) => c.active || c.id === cur);
     const grp = (k, label) => { const xs = list.filter((c) => c.kind === k); return xs.length ? h('optgroup', { label }, xs.map((c) => h('option', { value: c.id, selected: c.id === cur }, c.name + (c.leader ? ` (${c.leader})` : '')))) : null; };
-    return h('select', { class: 'crew-sel' }, h('option', { value: '' }, list.length ? 'بدون منفّذ' : 'لا توجد فرق أو مقاولون بعد'),
-      grp('internal', 'فرق الشركة'), grp('contractor', 'المقاولون'));
+    return h('select', { class: 'crew-sel' }, h('option', { value: '' }, list.length ? 'بدون منفّذ' : 'لا يوجد فنيون أو مقاولون بعد'),
+      grp('internal', 'الفنيون'), grp('contractor', 'المقاولون'));
   }
 
-  // فرقة الوحدة: مربوطة بقائمة الفرق والمقاولين (crew_id)
+  // منفّذ الوحدة: مربوط بقائمة الفنيين والمقاولين (crew_id)
   const crewName = (u) => A.crewOf(u.crew_id)?.name || '';
 
   // بطاقة العميل والمواعيد
@@ -213,7 +213,7 @@
     } else if (cur) {
       const ip = cur.s.status === 'in_progress';
       const crew = h('input', { type: 'text', inputmode: 'numeric', maxlength: 4, dir: 'ltr', placeholder: '0', value: cur.s.crew ?? '', class: 'crew-in', autocomplete: 'off' });
-      // اقتراح فرقة المرحلة السابقة
+      // اقتراح منفّذ المرحلة السابقة
       const prevCrew = [...sp.list].reverse().find((x) => x.s.status === 'done' && x.s.crew_id)?.s.crew_id;
       const team = crewSelect(cur.s.crew_id || prevCrew || '');
       const crewName = A.crewOf(cur.s.crew_id)?.name;
@@ -237,7 +237,7 @@
                 A.render();
               } }, 'لا تنطبق على هذا المشروع')))
           : (R.nowCardPart(p, cur.c.key, cur.s.status) || h('p', { class: 'muted small' },
-              S.profile?.crew_id ? 'هذه المرحلة غير مسندة لفرقتك. تحديثها للمدير والمشرف.' : 'تحديث المراحل للمدير والمشرف.')),
+              S.profile?.crew_id ? 'هذه المرحلة غير مسندة لك. تحديثها للمدير والمشرف.' : 'تحديث المراحل للمدير والمشرف.')),
         staff ? R.nowCardPart(p, cur.c.key, cur.s.status) : null,
         ip && nextAfter(cur.c.key) ? h('p', { class: 'nc-next' }, `بعدها: ${nextAfter(cur.c.key).c.name_ar}`) : null);
       // بعد بدء/إكمال مرحلة يُقفل الزر الجديد لحظة، حتى لا تُكمل الضغطة المزدوجة المرحلة التالية بالخطأ
@@ -305,14 +305,14 @@
       any ? h('p', { class: 'ss-legend' }, h('span', null, h('span', { class: 'ss-key review' }), ' تحتاج مراجعة'), h('span', null, h('span', { class: 'ss-key problem' }), ' فيها مشكلة (تقرير مرفوض أو فات موعد التسليم)')) : null);
   }
 
-  // إسناد عدة مراحل (أو المشروع كله) لفرقة أو مقاول بضغطة
+  // إسناد عدة مراحل (أو المشروع كله) لفني أو مقاول بضغطة
   function assignDialog(p) {
     const sp = A.stageProgress(p);
     const open = sp.list.filter(({ s }) => s.status !== 'done' && s.status !== 'na');
     if (!open.length) return toast('كل المراحل مكتملة أو لا تنطبق', 'error');
     // لا اختيار افتراضي: "إسناد" معطّل حتى يُختار منفّذ، فلا يُمسح الإسناد بالخطأ
     const team = crewSelect('');
-    team.firstChild.textContent = 'اختر الفرقة أو المقاول…';
+    team.firstChild.textContent = 'اختر الفني أو المقاول…';
     team.firstChild.disabled = true; team.value = '';
     // افتراضياً تُحدَّد المراحل التي لا منفّذ لها فقط (وإن لم توجد، كلها)
     const unassigned = open.filter(({ s }) => !s.crew_id).length;
@@ -331,7 +331,7 @@
       toast(crewId ? `أُسندت ${A.cntAr(keys.length, 'مرحلة واحدة', 'مرحلتان', 'مراحل', 'مرحلة')} إلى ${A.crewOf(crewId)?.name}` : `أُزيل إسناد ${A.cntAr(keys.length, 'مرحلة واحدة', 'مرحلتين', 'مراحل', 'مرحلة')}`);
       A.render();
     };
-    A.modal('إسناد المراحل لفرقة أو مقاول', h('div', { class: 'stack sm' },
+    A.modal('إسناد المراحل لفني أو مقاول', h('div', { class: 'stack sm' },
       A.field('المنفّذ', team),
       h('div', { class: 'row' }, h('b', null, 'المراحل'), h('button', { type: 'button', class: 'btn sm', onClick: () => all(true) }, 'تحديد الكل'), h('button', { type: 'button', class: 'btn sm', onClick: () => all(false) }, 'بدون تحديد')),
       h('div', { class: 'as-list' }, boxes)),
@@ -340,7 +340,7 @@
       if (!await confirmBox({ title: 'إزالة الإسناد', body: `ستصبح ${A.cntAr(picked().length, 'مرحلة واحدة', 'مرحلتان', 'مراحل', 'مرحلة')} بدون منفّذ.`, okText: 'إزالة الإسناد', danger: true })) return false;
       return save(null);
     } },
-    { label: 'إسناد', cls: 'primary', run: () => (team.value ? save(team.value) : (toast('اختر الفرقة أو المقاول أولاً', 'error'), false)) }]);
+    { label: 'إسناد', cls: 'primary', run: () => (team.value ? save(team.value) : (toast('اختر الفني أو المقاول أولاً', 'error'), false)) }]);
     const dlg = document.getElementById('dialog');
     const mainBtn = dlg.querySelector('.btn.primary');
     function sync() {
@@ -384,7 +384,7 @@
     const notes = h('textarea', { rows: 3, maxlength: 2000 }, s.notes || '');
     A.modal(`${num(c.position)}. ${c.name_ar}`, h('div', { class: 'stack sm' }, seg,
       h('div', { class: 'form-grid' }, A.field('تاريخ البدء', sd, { hint: 'يُملأ تلقائياً عند "جارية"' }), A.field('تاريخ الانتهاء', ed, { hint: 'يُملأ تلقائياً عند "مكتملة"' }),
-        A.field('المنفّذ (فرقة أو مقاول)', team), A.field('عدد الكوادر', crew), A.field('ملاحظات', notes, { wide: true }), R.stageHistory(p, c.key))),
+        A.field('المنفّذ (فني أو مقاول)', team), A.field('عدد الكوادر', crew), A.field('ملاحظات', notes, { wide: true }), R.stageHistory(p, c.key))),
     [{ label: 'حفظ', cls: 'primary', run: async () => {
       const n = toNum(crew.value);
       if (n !== null && !(Number.isInteger(n) && n >= 0 && n <= 500)) { toast('عدد الكوادر من 0 إلى 500', 'error'); return false; }
@@ -537,7 +537,7 @@
             h('div', { class: 'mixbar', role: 'img', 'aria-label': mix.map(([, v, l]) => `${l} ${v}`).join('، ') },
               mix.filter(([, v]) => v > 0).map(([c, v]) => { const s2 = h('span', { class: c }); s2.style.flexGrow = String(v); return s2; })),
             h('ul', { class: 'mix-key' }, mix.map(([c, v, l]) => h('li', null, h('i', { class: c }), `${l}: ${num(v)}`)))))),
-      h('div', { class: 'd2-groups' }, groupBlock(rows, 'zone', 'حسب البلوك / المنطقة'), groupBlock(rows, 'crew', 'حسب الفرقة', crewName)),
+      h('div', { class: 'd2-groups' }, groupBlock(rows, 'zone', 'حسب البلوك / المنطقة'), groupBlock(rows, 'crew', 'حسب المنفّذ', crewName)),
       h('section', { class: 'd2-today' }, h('h2', null, 'نشاط اليوم'), A.todayActivity([p.id])),
       h('section', { class: 'd2-route', 'aria-labelledby': 'route-h' },
         h('h2', { id: 'route-h' }, 'مسار الفحص'),
@@ -549,14 +549,14 @@
           h('span', { class: 'st-count' }, h('b', null, num(x.Pass)), x.Fail ? h('em', null, `${x.Fail} فاشل`) : null))))));
   }
 
-  // تقدّم الوحدات مجمّعة حسب المنطقة أو الفرقة
+  // تقدّم الوحدات مجمّعة حسب المنطقة أو المنفّذ
   function groupBlock(rows, key, title, get = (u) => u[key]) {
     const m = new Map();
     rows.forEach(({ u, k }) => { const g = get(u) || ''; if (!m.has(g)) m.set(g, []); m.get(g).push(k); });
     const named = [...m.entries()].filter(([g]) => g);
     if (!named.length) {
       return h('section', { class: 'd2-group' }, h('h2', null, title),
-        h('p', { class: 'calm muted' }, key === 'zone' ? `لم تُحدَّد المناطق بعد. اكتب البلوك أو المنطقة لكل ${W.one} من صفحتها أو من ملف Excel.` : `لم تُحدَّد الفرق بعد. اختر الفرقة لكل ${W.one} من صفحتها أو من ملف Excel.`));
+        h('p', { class: 'calm muted' }, key === 'zone' ? `لم تُحدَّد المناطق بعد. اكتب البلوك أو المنطقة لكل ${W.one} من صفحتها أو من ملف Excel.` : `لم يُحدَّد المنفّذ بعد. اختر الفني أو المقاول لكل ${W.one} من صفحتها أو من ملف Excel.`));
     }
     const list = [...m.entries()].map(([g, ks]) => ({ g: g || 'غير محددة', n: ks.length, done: ks.filter((k) => k.U === 'Complete').length,
       fail: ks.filter((k) => k.R).length, alert: ks.filter((k) => k.W).length, pct: ks.reduce((a, k) => a + k.S, 0) / ks.length }))
@@ -601,7 +601,7 @@
     const filters = [
       h('input', { type: 'search', placeholder: `بحث برقم ${W.the}`, value: f.q, 'aria-label': 'بحث', onInput: (e) => { f.q = e.target.value; draw(); } }),
       zones.length ? sel('zone', 'كل المناطق', zones.map((z) => [z, z])) : null,
-      crews.length ? sel('crew', 'كل الفرق', crews) : null,
+      crews.length ? sel('crew', 'كل المنفّذين', crews) : null,
       sel('status', 'كل الحالات', [['Has failure', 'فيها فشل'], ['alert', 'تنبيه تسلسل'], ['In progress', 'جارية'], ['Not started', 'لم تبدأ'], ['Complete', 'مكتملة']]),
       sel('next', 'كل الخطوات التالية', cps.map((c) => [c.key, c.name_ar]).concat([['-', 'لا شيء (مكتملة)']]))
     ];
@@ -625,10 +625,10 @@
     const cps = S.checkpoints;
     const staff = A.isStaff();
     return h('div', { class: 'xl-wrap' }, h('table', { class: 'xl tracker' },
-      // أسماء المراحل عمودية وأعمدتها ضيقة حتى تظهر المراحل الـ13 كلها بلا تمرير أفقي؛ رقم ITP في التلميح
+      // أسماء المراحل عمودية وأعمدتها ضيقة حتى تظهر المراحل الـ14 كلها بلا تمرير أفقي؛ رقم ITP في التلميح
       h('thead', null,
         h('tr', null,
-          h('th', { class: 'stk' }, `${W.the}`), h('th', null, 'المنطقة'), h('th', null, 'الفرقة'),
+          h('th', { class: 'stk' }, `${W.the}`), h('th', null, 'المنطقة'), h('th', null, 'المنفّذ'),
           cps.map((c) => h('th', { class: 'cp', title: `${c.name_ar} · ${c.name_en} · ${c.itp_ref}`, scope: 'col' }, h('span', { class: 'cp-v' }, c.name_ar))),
           h('th', { class: 'f' }, 'ناجح'), h('th', { class: 'f' }, 'فاشل'), h('th', { class: 'f' }, 'الإنجاز'), h('th', { class: 'f' }, 'NCR'),
           h('th', { class: 'f' }, 'الحالة'), h('th', { class: 'f' }, 'الخطوة التالية'), h('th', { class: 'f' }, 'تنبيه'), h('th', null, 'ملاحظات'))),
@@ -724,8 +724,8 @@
         if (res.error || !res.data) return A.fail(res.error || 'permission denied');
         Object.assign(u, patch); A.loadCrewUnits(); toast('تم الحفظ'); A.render();
       };
-      return h('details', { class: 'panel' }, h('summary', null, `بيانات ${W.the}: `, [u.zone, crewName(u)].filter(Boolean).join(' · ') || 'بدون منطقة وفرقة'),
-        h('div', { class: 'form-grid' }, A.field(`رقم ${W.the}`, f.code), A.field('المنطقة', f.zone), A.field('الفرقة أو المقاول', f.crew), A.field('ملاحظات', f.remarks, { wide: true })),
+      return h('details', { class: 'panel' }, h('summary', null, `بيانات ${W.the}: `, [u.zone, crewName(u)].filter(Boolean).join(' · ') || 'بدون منطقة ومنفّذ'),
+        h('div', { class: 'form-grid' }, A.field(`رقم ${W.the}`, f.code), A.field('المنطقة', f.zone), A.field('الفني أو المقاول', f.crew), A.field('ملاحظات', f.remarks, { wide: true })),
         h('div', { class: 'row end' }, h('button', { type: 'button', class: 'btn primary', onClick: save }, 'حفظ')));
     })() : (u.zone || u.crew_id || u.remarks ? h('p', { class: 'muted' }, [u.zone, crewName(u), u.remarks].filter(Boolean).join(' · ')) : null);
 
@@ -843,7 +843,7 @@
     const from = h('input', { type: 'number', min: 1, dir: 'ltr', value: last + 1 });
     const to = h('input', { type: 'number', min: 1, dir: 'ltr', value: last + 1 });
     const zone = h('input', { maxlength: 60 }), crew = crewSelect('');
-    A.modal(`إضافة ${W.many}`, h('div', { class: 'form-grid' }, A.field('البادئة', prefix), A.field('من رقم', from), A.field('إلى رقم', to), A.field('المنطقة', zone), A.field('الفرقة أو المقاول', crew)),
+    A.modal(`إضافة ${W.many}`, h('div', { class: 'form-grid' }, A.field('البادئة', prefix), A.field('من رقم', from), A.field('إلى رقم', to), A.field('المنطقة', zone), A.field('الفني أو المقاول', crew)),
       [{ label: 'إضافة', cls: 'primary', run: async () => {
         const a = Number(from.value), b = Number(to.value);
         if (!(a >= 1 && b >= a && b - a < 2000)) { toast('تحقق من الأرقام', 'error'); return false; }
@@ -1081,10 +1081,10 @@
       h('p', null, RES_KEYS.map((k) => h('span', { class: 'legend-item' }, h('i', { class: 'sym r-' + k }, SYM[k]), ' ' + A.RES_AR[k] + '  '))),
       h('h3', null, 'إعداد لمرة واحدة'),
       h('ol', { type: 'A' },
-        h('li', null, `غيّر أرقام ${W.theMany} إلى أرقامكم الحقيقية من صفحة كل ${W.one}، واملأ المنطقة والفرقة حتى تستطيع التصفية.`),
+        h('li', null, `غيّر أرقام ${W.theMany} إلى أرقامكم الحقيقية من صفحة كل ${W.one}، واملأ المنطقة والمنفّذ حتى تستطيع التصفية.`),
         h('li', null, 'راجع حدود القبول في سجل الفحوصات مع كتالوج البراند ونوع الفريون.'),
         h('li', null, `إذا عندكم ${W.many} أكثر، اضغط "+ ${W.many}".`),
-        h('li', null, `استخدم التصفية: حسب الفرقة لرؤية فرقة واحدة، أو الحالة لرؤية ${W.theMany} التي فيها فشل، أو الخطوة التالية لتخطيط فحوصات الغد.`)),
+        h('li', null, `استخدم التصفية: حسب المنفّذ لرؤية فني أو مقاول واحد، أو الحالة لرؤية ${W.theMany} التي فيها فشل، أو الخطوة التالية لتخطيط فحوصات الغد.`)),
       h('h3', null, 'مثال'),
       h('p', null, 'شهدت فحص الضغط في V-014: اجعله "ناجح" وسجّل 4.00 بداية / 3.99 نهاية في سجل الفحوصات. الفاكيوم ما زال معلّقاً، فتظهر الخطوة التالية = الفاكيوم. لا تسمح بالعزل حتى ينجح الفاكيوم.'),
       h('p', { class: 'muted small' }, 'ملف Excel المُصدَّر بالإنجليزية وبنفس معادلات وأوراق الملف الأصلي.'),
@@ -1124,7 +1124,12 @@
         ['Villas with a failed item', `COUNTIF(${VT}!U5:U${L},"Has failure")`, D.B7], ['Sequence alerts', `COUNTIF(${VT}!W5:W${L},"SEQUENCE ALERT")`, D.B8],
         ['Open NCRs', `COUNTIF(${NR}!H6:H${NL},"Open")`, D.B9]];
       dl.forEach(([l, f, v], i) => { dash[2 + i] = [l, { f, v, s: 'calc' }]; });
-      dash[9] = ['Overall inspection progress', { f: 'IFERROR(SUM(B15:B27)/(B3*13-SUM(E15:E27)),0)', v: D.B10, s: 'calcPct' }];
+      // أعمدة Villa Tracker تُحسب من عدد المراحل (14 منذ تقسيم التمديد واللحام): D..Q للنتائج ثم المعادلات
+      const NC = cps.length, cA = col(3), cZ = col(2 + NC);
+      const [cQ, cR, , , cU, , cW] = [0, 1, 2, 3, 4, 5, 6].map((j) => col(3 + NC + j));
+      const kc = (key) => col(3 + cps.findIndex((c) => c.key === key));
+      const [G, Hc, I, K, M, Nn] = ['pressure_test', 'vacuum', 'insulation', 'megger', 'charging', 'commissioning'].map(kc);
+      dash[9] = ['Overall inspection progress', { f: `IFERROR(SUM(B15:B${14 + NC})/(B3*${NC}-SUM(E15:E${14 + NC})),0)`, v: D.B10, s: 'calcPct' }];
       dash[11] = [{ v: 'Progress by checkpoint', s: 'title' }];
       dash[12] = ['Counts update from the Villa Tracker. A failed or pending checkpoint blocks the next stage.'];
       dash[13] = H(['Checkpoint', 'Pass', 'Fail', 'Pending', 'N/A', '% pass (excl. N/A)']);
@@ -1142,13 +1147,13 @@
       d.units.forEach((u, i) => {
         const r = 5 + i, k = F.row(u, cps, A.openNcrsOf(d, u.id));
         vt.push([u.code, u.zone || '', crewName(u), ...cps.map((c) => A.RES[u.results?.[c.key] || 'pending']),
-          { f: `COUNTIF(D${r}:P${r},"Pass")`, v: k.Q, s: 'calc' },
-          { f: `COUNTIF(D${r}:P${r},"Fail")`, v: k.R, s: 'calc' },
-          { f: `IFERROR(Q${r}/(13-COUNTIF(D${r}:P${r},"N/A")),0)`, v: k.S, s: 'calcPct' },
+          { f: `COUNTIF(${cA}${r}:${cZ}${r},"Pass")`, v: k.Q, s: 'calc' },
+          { f: `COUNTIF(${cA}${r}:${cZ}${r},"Fail")`, v: k.R, s: 'calc' },
+          { f: `IFERROR(${cQ}${r}/(${NC}-COUNTIF(${cA}${r}:${cZ}${r},"N/A")),0)`, v: k.S, s: 'calcPct' },
           { f: `COUNTIFS(${NR}!$C$6:$C$${NL},A${r},${NR}!$H$6:$H$${NL},"Open")`, v: k.T, s: 'calc' },
-          { f: `IF(R${r}>0,"Has failure",IF(Q${r}+COUNTIF(D${r}:P${r},"N/A")=13,"Complete",IF(Q${r}=0,"Not started","In progress")))`, v: k.U, s: 'calc' },
-          { f: `IF(U${r}="Complete","-",INDEX($D$4:$P$4,MATCH(1,INDEX(--((D${r}:P${r}="Pending")+(D${r}:P${r}="Fail")>0),0),0)))`, v: k.V === '-' ? '-' : k.V.name_en, s: 'calc' },
-          { f: `IF(OR(AND(I${r}="Pass",OR(G${r}<>"Pass",H${r}<>"Pass")),AND(M${r}="Pass",OR(G${r}<>"Pass",H${r}<>"Pass",K${r}<>"Pass")),AND(N${r}="Pass",M${r}<>"Pass")),"SEQUENCE ALERT","")`, v: k.W ? 'SEQUENCE ALERT' : '', s: 'calc' },
+          { f: `IF(${cR}${r}>0,"Has failure",IF(${cQ}${r}+COUNTIF(${cA}${r}:${cZ}${r},"N/A")=${NC},"Complete",IF(${cQ}${r}=0,"Not started","In progress")))`, v: k.U, s: 'calc' },
+          { f: `IF(${cU}${r}="Complete","-",INDEX($${cA}$4:$${cZ}$4,MATCH(1,INDEX(--((${cA}${r}:${cZ}${r}="Pending")+(${cA}${r}:${cZ}${r}="Fail")>0),0),0)))`, v: k.V === '-' ? '-' : k.V.name_en, s: 'calc' },
+          { f: `IF(OR(AND(${I}${r}="Pass",OR(${G}${r}<>"Pass",${Hc}${r}<>"Pass")),AND(${M}${r}="Pass",OR(${G}${r}<>"Pass",${Hc}${r}<>"Pass",${K}${r}<>"Pass")),AND(${Nn}${r}="Pass",${M}${r}<>"Pass")),"SEQUENCE ALERT","")`, v: k.W ? 'SEQUENCE ALERT' : '', s: 'calc' },
           u.remarks || '']);
       });
 
@@ -1191,13 +1196,13 @@
         { name: 'How to use', rows: guideRows(), opts: { widths: [3, 120] } },
         { name: 'Dashboard', rows: dash, opts: { widths: [34, 10, 10, 10, 10, 18] } },
         { name: 'Villa Tracker', rows: vt, opts: {
-          widths: [12, 10, 10, ...cps.map(() => 13), 8, 8, 11, 10, 13, 26, 16, 30], freezeRow: 4, freezeCol: 1, autoFilter: `A4:X${L}`,
-          validations: [{ sqref: `D5:P${L}`, list: '"Pending,Pass,Fail,N/A"' }],
-          cf: [resCf(`D5:P${L}`), { sqref: `U5:U${L}`, rules: [{ formula: '"Has failure"', dxf: 5 }, { formula: '"Complete"', dxf: 0 }] }, { sqref: `W5:W${L}`, rules: [{ formula: '"SEQUENCE ALERT"', dxf: 4 }] }] } },
+          widths: [12, 10, 10, ...cps.map(() => 13), 8, 8, 11, 10, 13, 26, 16, 30], freezeRow: 4, freezeCol: 1, autoFilter: `A4:${col(10 + NC)}${L}`,
+          validations: [{ sqref: `${cA}5:${cZ}${L}`, list: '"Pending,Pass,Fail,N/A"' }],
+          cf: [resCf(`${cA}5:${cZ}${L}`), { sqref: `${cU}5:${cU}${L}`, rules: [{ formula: '"Has failure"', dxf: 5 }, { formula: '"Complete"', dxf: 0 }] }, { sqref: `${cW}5:${cW}${L}`, rules: [{ formula: '"SEQUENCE ALERT"', dxf: 4 }] }] } },
         { name: 'Test Records', rows: tr, opts: { widths: [14, 14, 12, 10, 9, 9, 9, 10, 11, 12, 12, 11, 12, 11, 12, 12, 10, 10, 11, 14, 16], freezeRow: 4, freezeCol: 1,
           cf: [okCf(`I6:I${TL}`), okCf(`N6:N${TL}`), okCf(`S6:S${TL}`)] } },
         { name: 'NCR Register', rows: nr, opts: { widths: [12, 12, 10, 24, 55, 18, 12, 9, 12], freezeRow: 5,
-          validations: [{ sqref: `H6:H${NL}`, list: '"Open,Closed"' }, { sqref: `C6:C${NL}`, list: `${VT}!$A$5:$A$${L}` }, { sqref: `D6:D${NL}`, list: `${VT}!$D$4:$P$4` }],
+          validations: [{ sqref: `H6:H${NL}`, list: '"Open,Closed"' }, { sqref: `C6:C${NL}`, list: `${VT}!$A$5:$A$${L}` }, { sqref: `D6:D${NL}`, list: `${VT}!$${cA}$4:$${cZ}$4` }],
           cf: [{ sqref: `H6:H${NL}`, rules: [{ formula: '"Open"', dxf: 1 }, { formula: '"Closed"', dxf: 0 }] }] } }
       ]);
       // اسم إنجليزي: بعض المتصفحات تتجاهل الأسماء العربية فينزل الملف باسم "download" بلا امتداد
@@ -1252,12 +1257,14 @@
     if (hr < 0) return say('لم أجد صف العناوين في Villa Tracker', 'err');
     const head = vt[hr].map(norm);
     const ci = (name) => head.indexOf(norm(name));
+    const LEGACY = { piping: 'Piping and brazing', piping_ext: 'Piping and brazing' };
+    const cpCol = (c) => (ci(c.name_en) >= 0 ? ci(c.name_en) : LEGACY[c.key] ? ci(LEGACY[c.key]) : -1);
     const units = [];
     for (let r = hr + 1; r < vt.length; r++) {
       const row = vt[r];
       if (!row || blank(row[0]) || isEx(row[0])) continue;
       const results = {};
-      cps.forEach((c) => { const v = RES_FROM[norm(row[ci(c.name_en)])]; if (v) results[c.key] = v; });
+      cps.forEach((c) => { const i = cpCol(c); const v = i >= 0 ? RES_FROM[norm(row[i])] : null; if (v) results[c.key] = v; });
       const s = (i, m) => (i >= 0 && !blank(row[i]) ? String(row[i]).trim().slice(0, m) : null);
       units.push({ code: String(row[0]).trim().slice(0, 40), zone: s(ci('zone'), 60), crew: s(ci('crew'), 60), remarks: s(ci('remarks'), 2000), results, position: units.length + 1 });
     }
@@ -1303,7 +1310,8 @@
         for (let r = nh + 1; r < ns.length; r++) {
           const row = ns[r];
           if (!row || isEx(row[0]) || blank(g(row, 'Villa')) || blank(g(row, 'Description'))) continue;
-          const cp = cps.find((c) => norm(c.name_en) === norm(g(row, 'Checkpoint')));
+          const cp = cps.find((c) => norm(c.name_en) === norm(g(row, 'Checkpoint')))
+            || (norm(g(row, 'Checkpoint')) === norm('Piping and brazing') ? cps.find((c) => c.key === 'piping') : null);
           if (!cp) continue;
           ncrs.push({ ncr_no: String(g(row, 'NCR no.') || '').slice(0, 40), date_raised: X.excelDate(g(row, 'Date raised')) || today(), code: String(g(row, 'Villa')).trim(),
             checkpoint: cp.key, description: String(g(row, 'Description')).slice(0, 2000), responsible: blank(g(row, 'Responsible')) ? null : String(g(row, 'Responsible')).slice(0, 120),
@@ -1312,7 +1320,7 @@
       }
     }
 
-    // الفرق: اسم Crew يُطابَق مع قائمة الفرق والمقاولين (أ/ا، ة/ه…)، والاسم غير الموجود تُنشأ له فرقة من الشركة
+    // المنفّذ: اسم Crew يُطابَق مع الفنيين والمقاولين (أ/ا، ة/ه…)، والاسم غير الموجود يُضاف مقاولاً (الفني يُضاف بحساب)
     const known = new Map(S.crews.map((c) => [A.nameKey(c.name), c.id]));
     const newCrews = [...new Map(units.filter((u) => u.crew && !known.has(A.nameKey(u.crew)))
       .map((u) => [A.nameKey(u.crew), u.crew.replace(/\s+/g, ' ')])).values()];
@@ -1321,14 +1329,14 @@
     const existing = new Map(d.units.map((u) => [u.code, u]));
     const changes = units.reduce((s, u) => s + Object.entries(u.results).filter(([k, v]) => v !== (existing.get(u.code)?.results?.[k] || 'pending')).length, 0);
     if (!await confirmBox({ title: 'تأكيد الاستيراد', okText: 'استيراد',
-      body: `في الملف ${units.length} ${W.one} (${units.filter((u) => !existing.has(u.code)).length} جديدة)، و${changes} نتيجة ستتغير، و${tests.length} سطر قراءات، و${ncrs.length} NCR${newCrews.length ? `، وستُضاف ${newCrews.length} فرقة جديدة لقائمة الفرق (${newCrews.join('، ')})` : ''}. هل تتابع؟` })) return say('أُلغي الاستيراد');
+      body: `في الملف ${units.length} ${W.one} (${units.filter((u) => !existing.has(u.code)).length} جديدة)، و${changes} نتيجة ستتغير، و${tests.length} سطر قراءات، و${ncrs.length} NCR${newCrews.length ? `، وسيُضاف ${newCrews.length} مقاول جديد لقائمة الفنيين والمقاولين (${newCrews.join('، ')})` : ''}. هل تتابع؟` })) return say('أُلغي الاستيراد');
     A.modal('جارٍ الاستيراد…', out, []);
 
     const errors = [];
     try {
       if (newCrews.length) {
-        say('الفرق…');
-        const c = await S.sb.from('crews').insert(newCrews.map((name) => ({ name, kind: 'internal' }))).select();
+        say('المقاولون…');
+        const c = await S.sb.from('crews').insert(newCrews.map((name) => ({ name, kind: 'contractor' }))).select();
         if (c.error) throw c.error;
         c.data.forEach((x) => { S.crews.push(x); known.set(A.nameKey(x.name), x.id); });
         S.crews.sort((a, b) => a.name.localeCompare(b.name, 'ar'));

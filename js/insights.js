@@ -1,8 +1,8 @@
 /* ==========================================================
    أفكار من TaskFlow لا تحتاج تغييراً في قاعدة البيانات:
-   - "تحتاج منفّذ": المرحلة الحالية في كل مشروع بلا فرقة أو مقاول.
+   - "تحتاج منفّذ": المرحلة الحالية في كل مشروع بلا فني أو مقاول.
    - "الإنجاز آخر 14 يوماً": المراحل التي بدأت والتي اكتملت كل يوم (من تواريخ project_stages).
-   - البحث الشامل (Ctrl+K): المشاريع والفرق والفنيون والصفحات من أي مكان.
+   - البحث الشامل (Ctrl+K): المشاريع والفنيون والمقاولون والصفحات من أي مكان.
    ========================================================== */
 (() => {
   'use strict';
@@ -24,7 +24,7 @@
     const xs = needsOwner(rows);
     return h('section', { class: 'd2-owner' + (xs.length ? ' has' : '') },
       h('div', { class: 'd2-plan-head' }, h('h2', null, 'تحتاج منفّذ'),
-        h('span', { class: 'd2-note' }, 'المرحلة الحالية بلا فرقة أو مقاول')),
+        h('span', { class: 'd2-note' }, 'المرحلة الحالية بلا فني أو مقاول')),
       xs.length ? h('ul', { class: 'owner-list' }, xs.slice(0, 8).map((x) => h('li', null,
         h('a', { href: '#/project/' + x.r.p.id },
           h('b', null, x.r.p.client),
@@ -79,7 +79,7 @@
 
   /* ---------- البحث الشامل ---------- */
   const PAGES = [
-    ['home', 'لوحة التحكم'], ['projects', 'المشاريع'], ['tasks', 'المهام'], ['notifications', 'الإشعارات'], ['crews', 'الفرق والمقاولون'], ['calendar', 'تقويم المواعيد'],
+    ['home', 'لوحة التحكم'], ['projects', 'المشاريع'], ['tasks', 'المهام'], ['notifications', 'الإشعارات'], ['crews', 'الفنيون والمقاولون'], ['calendar', 'تقويم المواعيد'],
     ['techs', 'أداء الفنيين'], ['compounds', 'المجمّعات السكنية'], ['reports', 'سجل التقارير'],
     ['users', 'المستخدمون', 'admin'], ['audit', 'سجل العمليات', 'admin'], ['backup', 'نسخة احتياطية', 'staff']
   ];
@@ -90,8 +90,8 @@
     const items = [];
     S.projects.forEach((p) => items.push({ kind: 'مشروع', title: p.client, sub: [p.customer_name, p.governorate, p.city, p.brand].filter(Boolean).join('، '),
       href: '#/project/' + p.id, hay: n([p.client, p.customer_name, p.governorate, p.city, p.site_address, p.brand].filter(Boolean).join(' ')), phone: digits(p.customer_phone) }));
-    // الفني لا يرى صفحة الفرق، فلا تظهر له الفرق في البحث
-    if (A.isStaff()) S.crews.forEach((c) => items.push({ kind: c.kind === 'contractor' ? 'مقاول' : 'فرقة', title: c.name, sub: [c.leader, c.phone].filter(Boolean).join(' · '),
+    // الفني لا يرى صفحة الفنيين والمقاولين، فلا يظهرون له في البحث
+    if (A.isStaff()) S.crews.forEach((c) => items.push({ kind: c.kind === 'contractor' ? 'مقاول' : 'فني', title: c.name, sub: [c.leader, c.phone].filter(Boolean).join(' · '),
       href: '#/crews', hay: n([c.name, c.leader].filter(Boolean).join(' ')), phone: digits(c.phone) }));
     if (A.isStaff()) Object.entries(S.people || {}).forEach(([id, name]) => name && items.push({ kind: 'شخص', title: name, sub: 'الأداء', href: '#/techs/' + id, hay: n(name), phone: '' }));
     const TECH = ['tasks', 'projects', 'calendar', 'techs', 'notifications'];
@@ -117,7 +117,7 @@
     dlg.onclose = null; dlg.oncancel = null;
     clear(dlg);
     const items = index();
-    const input = h('input', { type: 'search', class: 'gs-input', placeholder: 'ابحث عن مشروع أو عميل أو هاتف أو فرقة أو صفحة…', 'aria-label': 'بحث', autocomplete: 'off', role: 'combobox', 'aria-controls': 'gs-list', 'aria-expanded': 'true' });
+    const input = h('input', { type: 'search', class: 'gs-input', placeholder: 'ابحث عن مشروع أو عميل أو هاتف أو فني أو صفحة…', 'aria-label': 'بحث', autocomplete: 'off', role: 'combobox', 'aria-controls': 'gs-list', 'aria-expanded': 'true' });
     const list = h('ul', { class: 'gs-list', id: 'gs-list', role: 'listbox' });
     let res = [], sel = 0;
     const goTo = (x) => { dlg.close(); location.hash = x.href; };

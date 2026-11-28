@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const C = require('../../js/core.js');
 const { F } = C;
 
-const KEYS = ['site_ready', 'equipment_set', 'piping', 'pressure_test', 'vacuum', 'insulation', 'drain_test',
+const KEYS = ['site_ready', 'equipment_set', 'piping', 'piping_ext', 'pressure_test', 'vacuum', 'insulation', 'drain_test',
   'megger', 'addressing', 'charging', 'commissioning', 'punch_closed', 'handover'];
 const CPS = KEYS.map((key) => ({ key }));
 const unit = (results = {}) => ({ id: 'u1', results });
@@ -21,22 +21,22 @@ test('Villa Tracker: وحدة لم تبدأ', () => {
 });
 
 test('Villa Tracker: جارية، والخطوة التالية أول خانة غير ناجحة', () => {
-  const r = F.row(unit(passUpTo(3)), CPS, 0);
-  assert.equal(r.Q, 3); assert.equal(r.U, 'In progress');
+  const r = F.row(unit(passUpTo(4)), CPS, 0);
+  assert.equal(r.Q, 4); assert.equal(r.U, 'In progress');
   assert.equal(r.V.key, 'pressure_test');
-  assert.equal(r.S, 3 / 13);
+  assert.equal(r.S, 4 / 14);
 });
 
 test('Villa Tracker: الفشل يغلب، والخطوة التالية هي الخانة الفاشلة إن سبقت', () => {
-  const r = F.row(unit({ ...passUpTo(3), pressure_test: 'fail' }), CPS, 2);
+  const r = F.row(unit({ ...passUpTo(4), pressure_test: 'fail' }), CPS, 2);
   assert.equal(r.R, 1); assert.equal(r.U, 'Has failure'); assert.equal(r.T, 2);
   assert.equal(r.V.key, 'pressure_test');
 });
 
 test('Villa Tracker: مكتملة مع N/A، والنسبة تستثني N/A', () => {
-  const res = passUpTo(13); res.drain_test = 'na'; res.addressing = 'na';
+  const res = passUpTo(14); res.drain_test = 'na'; res.addressing = 'na';
   const r = F.row(unit(res), CPS, 0);
-  assert.equal(r.Q, 11); assert.equal(r.NA, 2);
+  assert.equal(r.Q, 12); assert.equal(r.NA, 2);
   assert.equal(r.S, 1); assert.equal(r.U, 'Complete'); assert.equal(r.V, '-');
 });
 
@@ -81,7 +81,7 @@ test('Test Records: الشحن والنسبة المطلقة', () => {
 
 test('Dashboard: الأعداد ونسبة الإنجاز الكلية', () => {
   const units = [
-    { id: 'a', results: passUpTo(13) },
+    { id: 'a', results: passUpTo(14) },
     { id: 'b', results: passUpTo(2) },
     { id: 'c', results: {} },
     { id: 'd', results: { site_ready: 'fail' } },
@@ -91,14 +91,14 @@ test('Dashboard: الأعداد ونسبة الإنجاز الكلية', () => {
   const D = F.dashboard(d, CPS);
   assert.equal(D.B3, 5); assert.equal(D.B4, 1); assert.equal(D.B5, 2); assert.equal(D.B6, 1); assert.equal(D.B7, 1);
   assert.equal(D.B8, 1); assert.equal(D.B9, 1);
-  assert.equal(D.B10, (13 + 2 + 0 + 0 + 2) / (5 * 13));
+  assert.equal(D.B10, (14 + 2 + 0 + 0 + 2) / (5 * 14));
   assert.equal(D.per[0].Pass, 3); assert.equal(D.per[0].Fail, 1);
 });
 
 test('تقدّم مراحل المشروع', () => {
   const st = { site_ready: { status: 'done' }, equipment_set: { status: 'in_progress', updated_at: '2026-11-02' }, drain_test: { status: 'na' } };
   const p = C.progress(CPS, (k) => st[k] || { status: 'not_started' });
-  assert.equal(p.total, 12); assert.equal(p.done, 1); assert.equal(p.pct, 1 / 12);
+  assert.equal(p.total, 13); assert.equal(p.done, 1); assert.equal(p.pct, 1 / 13);
   assert.equal(p.status, 'in_progress'); assert.equal(p.cur.c.key, 'equipment_set'); assert.equal(p.last, '2026-11-02');
   const all = C.progress(CPS, () => ({ status: 'done' }));
   assert.equal(all.status, 'done'); assert.equal(all.cur, null);

@@ -1,6 +1,6 @@
 /* ==========================================================
    تقارير الفني عن المراحل
-   الفني عضو في فرقة، ويبلّغ عن بدء أو إكمال مرحلة مسندة لفرقته مع صورة وملاحظة.
+   الفني يعمل وحده، ويبلّغ عن بدء أو إكمال مرحلة مسندة له مع صورة وملاحظة.
    التقرير طلب بانتظار موافقة المشرف، ولا يغيّر المرحلة حتى يوافق.
    الحماية على الخادم (stage_requests وreview_stage_request وسياسات مخزن stage-photos في schema.sql).
    ========================================================== */
@@ -21,7 +21,7 @@
   // آخر تقرير للمرحلة (لعرض سبب الرفض للفني)
   const lastFor = (p, key) => S.requests.filter((r) => r.project_id === p.id && r.checkpoint === key)
     .sort((a, b) => (a.requested_at < b.requested_at ? 1 : -1))[0] || null;
-  // الفني يبلّغ فقط عن مرحلة مسندة لفرقته
+  // الفني يبلّغ فقط عن مرحلة مسندة له (منفّذه = profiles.crew_id)
   const canReport = (p, key) => !A.isStaff() && !!myCrew() && A.stageOf(p, key).crew_id === myCrew();
   const since = (t) => {
     const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000));
@@ -218,7 +218,7 @@
   }
 
   /* ---------- اللوحة ---------- */
-  // للمشرف: كل التقارير المعلّقة. للفني: مراحل فرقته الحالية
+  // للمشرف: كل التقارير المعلّقة. للفني: مراحله الحالية
   function homeBox() {
     const cpN = (k) => cpOf(k)?.name_ar || k;
     if (A.isStaff()) {
@@ -239,7 +239,7 @@
     const crew = myCrew();
     if (!crew) {
       return h('section', { class: 'd2-reqs' }, h('h2', null, 'مراحلك'),
-        h('p', { class: 'calm muted' }, 'لم تُضَف إلى فرقة بعد. اطلب من المدير إضافتك إلى فرقتك حتى تبلّغ عن تقدّم مراحلها.'));
+        h('p', { class: 'calm muted' }, 'حسابك غير مربوط بقائمة الفنيين بعد. اطلب من المدير مراجعة حسابك.'));
     }
     const mine = [];
     S.projects.forEach((p) => {
@@ -248,7 +248,7 @@
       if (sp.status === 'done' || !sp.cur) return;
       if (sp.cur.s.crew_id === crew) mine.push({ p, c: sp.cur.c, s: sp.cur.s });
     });
-    return h('section', { class: 'd2-reqs' }, h('div', { class: 'd2-plan-head' }, h('h2', null, `مراحل ${A.crewOf(crew)?.name || 'فرقتك'}`),
+    return h('section', { class: 'd2-reqs' }, h('div', { class: 'd2-plan-head' }, h('h2', null, 'مراحلي'),
       null),
       mine.length ? h('ul', { class: 'rq-list' }, mine.map(({ p, c, s }) => {
         const pend = pendingFor(p, c.key);
@@ -257,7 +257,7 @@
           h('span', { class: 'rq-main' }, h('b', null, p.client), h('small', null, `${num(c.position)}. ${c.name_ar} · ${A.STAGE_AR[s.status]}`)),
           h('span', { class: 'rq-who' }, pend ? 'بانتظار الموافقة' : s.status === 'in_progress' ? 'أبلغ عند الإكمال' : 'أبلغ عند البدء'),
           h('span', { class: 'rq-go', 'aria-hidden': 'true' }, '←')));
-      })) : h('p', { class: 'calm muted' }, 'لا توجد مرحلة حالية مسندة لفرقتك الآن.'));
+      })) : h('p', { class: 'calm muted' }, 'لا توجد مرحلة حالية مسندة لك الآن.'));
   }
 
 
@@ -280,7 +280,7 @@
         }),
         S.sb.from('profiles').select('id, full_name, crew_id')]);
       const prof = Object.fromEntries((people.data || []).map((x) => [x.id, x]));
-      // فرقة التقرير = فرقة المرسل (وإن لم تكن، منفّذ المرحلة الحالي)
+      // منفّذ التقرير = منفّذ المرسل (وإن لم يكن، منفّذ المرحلة الحالي)
       const crewOfReq = (r) => prof[r.requested_by]?.crew_id || A.stageOf({ id: r.project_id }, r.checkpoint).crew_id || null;
       const projectOf = (id) => S.projects.find((p) => p.id === id);
 
@@ -301,7 +301,7 @@
         h('select', { class: RF.period !== '30' ? 'on' : '', 'aria-label': 'الفترة', onChange: (e) => { RF.period = e.target.value; RF.limit = 40; redraw(); } },
           PERIODS.map(([v, l]) => h('option', { value: v, selected: RF.period === v }, l))),
         sel('project', 'كل المشاريع', usedProjects.map((p) => [p.id, p.client])),
-        staff ? sel('crew', 'كل الفرق', usedCrews.map((id) => [id, A.crewOf(id)?.name || '—'])) : null,
+        staff && usedCrews.some((id) => A.crewOf(id)?.kind === 'contractor') ? sel('crew', 'كل المنفّذين', usedCrews.map((id) => [id, A.crewOf(id)?.name || '—'])) : null,
         staff ? sel('who', 'كل الفنيين', usedPeople.map((id) => [id, prof[id]?.full_name || 'مستخدم'])) : null,
         RF.project || RF.crew || RF.who || RF.st || RF.period !== '30'
           ? h('button', { type: 'button', class: 'btn ghost sm', onClick: () => { Object.assign(RF, { st: '', project: '', crew: '', who: '', period: '30', limit: 40 }); redraw(); } }, 'مسح التصفية') : null);

@@ -137,7 +137,8 @@ drop trigger if exists projects_touch on public.projects;
 create trigger projects_touch before update on public.projects
   for each row execute function public.touch_updated_at();
 
--- ---------- المراحل الثلاث عشرة (أعمدة D إلى P) ----------
+-- ---------- المراحل الأربع عشرة (أعمدة D إلى Q) ----------
+-- بطلب المستخدم 2026-11-28: "التمديد واللحام" صار مرحلتين: داخلي (piping) ثم خارجي (piping_ext)
 create table if not exists public.qc_checkpoints (
   key       text primary key,
   position  smallint not null unique,
@@ -146,20 +147,26 @@ create table if not exists public.qc_checkpoints (
   itp_ref   text
 );
 alter table public.qc_checkpoints drop column if exists prereqs;
+-- إذا كانت المرحلة الخارجية جديدة على هذه القاعدة، نعلّم أن بيانات "التمديد" تُنسخ لها في آخر الملف (مرة واحدة)
+select set_config('app.split_piping', case when exists (select 1 from public.qc_checkpoints where key = 'piping')
+  and not exists (select 1 from public.qc_checkpoints where key = 'piping_ext') then 'on' else 'off' end, false);
+-- الترتيب فريد: نُبعد الأرقام مؤقتاً حتى لا يتصادم الإزاحة أثناء التحديث
+update public.qc_checkpoints set position = position + 100 where position < 100;
 insert into public.qc_checkpoints (key, position, name_ar, name_en, itp_ref) values
   ('site_ready',    1,  'جاهزية الموقع',           'Site ready',                     'ITP 1.6'),
   ('equipment_set', 2,  'تركيب الأجهزة',           'Equipment set',                  'ITP 4.1-4.3'),
-  ('piping',        3,  'التمديد واللحام',         'Piping and brazing',             'ITP 2.7'),
-  ('pressure_test', 4,  'فحص الضغط',              'Pressure test',                  'ITP 3.4'),
-  ('vacuum',        5,  'الفاكيوم',                'Vacuum',                         'ITP 3.7'),
-  ('insulation',    6,  'العزل',                   'Insulation',                     'ITP 2.12'),
-  ('drain_test',    7,  'فحص الدرين',              'Drain test',                     'ITP 4.7'),
-  ('megger',        8,  'فحص الميغر',              'Insulation resistance (megger)', 'ITP 5.4'),
-  ('addressing',    9,  'عنونة الوحدات',           'Unit addressing',                'ITP 5.7'),
-  ('charging',      10, 'شحن الفريون',             'Refrigerant charging',           'ITP 6.2'),
-  ('commissioning', 11, 'التشغيل التجريبي',        'Commissioning',                  'ITP 6.6'),
-  ('punch_closed',  12, 'إغلاق الملاحظات',         'Punch list closed',              'ITP 6.9'),
-  ('handover',      13, 'التسليم',                 'Handover',                       'ITP 6.10')
+  ('piping',        3,  'التمديد واللحام الداخلي', 'Indoor piping and brazing',      'ITP 2.7'),
+  ('piping_ext',    4,  'التمديد واللحام الخارجي', 'Outdoor piping and brazing',     'ITP 2.7'),
+  ('pressure_test', 5,  'فحص الضغط',              'Pressure test',                  'ITP 3.4'),
+  ('vacuum',        6,  'الفاكيوم',                'Vacuum',                         'ITP 3.7'),
+  ('insulation',    7,  'العزل',                   'Insulation',                     'ITP 2.12'),
+  ('drain_test',    8,  'فحص الدرين',              'Drain test',                     'ITP 4.7'),
+  ('megger',        9,  'فحص الميغر',              'Insulation resistance (megger)', 'ITP 5.4'),
+  ('addressing',    10, 'عنونة الوحدات',           'Unit addressing',                'ITP 5.7'),
+  ('charging',      11, 'شحن الفريون',             'Refrigerant charging',           'ITP 6.2'),
+  ('commissioning', 12, 'التشغيل التجريبي',        'Commissioning',                  'ITP 6.6'),
+  ('punch_closed',  13, 'إغلاق الملاحظات',         'Punch list closed',              'ITP 6.9'),
+  ('handover',      14, 'التسليم',                 'Handover',                       'ITP 6.10')
 on conflict (key) do update set position = excluded.position, name_ar = excluded.name_ar,
   name_en = excluded.name_en, itp_ref = excluded.itp_ref;
 
@@ -1461,3 +1468,114 @@ create policy project_files_remove on storage.objects for delete to authenticate
 --   update public.profiles set role = 'admin'
 --   where id = (select id from auth.users where email = 'you@example.com');
 -- ==========================================================
+
+-- ==========================================================
+-- تقسيم "التمديد واللحام" إلى داخلي وخارجي (2026-11-28): مرة واحدة فقط عند إضافة المرحلة الخارجية.
+-- قرار المستخدم: الخارجية تأخذ نفس حالة الداخلية وتواريخها ومنفّذها، ونتائج الوحدات في المجمّعات كذلك.
+-- ==========================================================
+do $$ begin
+  if current_setting('app.split_piping', true) = 'on' then
+    insert into public.project_stages (project_id, checkpoint, status, start_date, end_date, crew, crew_id, notes)
+    select project_id, 'piping_ext', status, start_date, end_date, crew, crew_id, notes
+    from public.project_stages where checkpoint = 'piping'
+    on conflict (project_id, checkpoint) do nothing;
+    insert into public.unit_checks (unit_id, checkpoint, result, notes, inspected_by, inspected_at)
+    select unit_id, 'piping_ext', result, notes, inspected_by, inspected_at
+    from public.unit_checks where checkpoint = 'piping'
+    on conflict (unit_id, checkpoint) do nothing;
+  end if;
+  -- أي وحدة بلا سطر لمرحلة (مثلاً على قاعدة جديدة) تأخذ "معلّق"
+  insert into public.unit_checks (unit_id, checkpoint)
+  select u.id, q.key from public.units u cross join public.qc_checkpoints q
+  on conflict (unit_id, checkpoint) do nothing;
+end $$;
+
+-- ==========================================================
+-- الفني يعمل وحده (قرار المستخدم 2026-11-28): لا فرق من الشركة.
+-- المنفّذ نوعان: فني (له حساب في التطبيق، ومنفّذ واحد مربوط بحسابه crews.profile_id) أو مقاول.
+-- profiles.crew_id للفني = منفّذه هو، فتبقى my_crew() وتقارير الفني وأداؤه كما هي.
+-- ==========================================================
+alter table public.crews add column if not exists profile_id uuid unique references public.profiles (id) on delete cascade;
+create index if not exists crews_profile_idx on public.crews (profile_id);
+alter table public.crews alter column kind set default 'contractor';
+
+-- اسم المنفّذ فريد: إذا تكرر اسم الفني يُضاف له رقم
+create or replace function public.free_crew_name(p_name text, p_self uuid)
+returns text language plpgsql stable set search_path = '' as $$
+declare base text := left(coalesce(nullif(btrim(p_name), ''), 'فني'), 74); cand text := base; i int := 1;
+begin
+  while exists (select 1 from public.crews where name = cand and id is distinct from p_self) loop
+    i := i + 1; cand := base || ' (' || i || ')';
+  end loop;
+  return cand;
+end $$;
+
+-- عند إضافة فني أو تعديل اسمه أو تفعيله أو دوره: منفّذه يُنشأ أو يُحدَّث على الخادم
+create or replace function public.sync_tech_executor()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare cid uuid;
+begin
+  perform set_config('app.exec_sync', 'on', true);
+  select id into cid from public.crews where profile_id = new.id;
+  if new.role = 'technician' then
+    if cid is null then
+      insert into public.crews (name, kind, profile_id, active)
+      values (public.free_crew_name(new.full_name, null), 'internal', new.id, new.active) returning id into cid;
+    else
+      update public.crews set name = public.free_crew_name(new.full_name, cid), kind = 'internal', active = new.active where id = cid;
+    end if;
+    if new.crew_id is distinct from cid then update public.profiles set crew_id = cid where id = new.id; end if;
+  else
+    if new.crew_id is not null then update public.profiles set crew_id = null where id = new.id; end if;
+    -- لم يعد فنياً: يُحذف منفّذه إذا ما انسند له شيء، وإلا يبقى غير فعّال حتى يبقى سجل أدائه
+    if cid is not null then
+      if exists (select 1 from public.project_stages where crew_id = cid) or exists (select 1 from public.units where crew_id = cid) then
+        update public.crews set active = false where id = cid;
+      else
+        delete from public.crews where id = cid;
+      end if;
+    end if;
+  end if;
+  perform set_config('app.exec_sync', 'off', true);
+  return null;
+end $$;
+revoke execute on function public.sync_tech_executor(), public.free_crew_name(text, uuid) from public, anon, authenticated;
+drop trigger if exists profiles_tech_executor on public.profiles;
+create trigger profiles_tech_executor after insert or update of role, full_name, active on public.profiles
+  for each row execute function public.sync_tech_executor();
+
+-- منفّذ الفني: اسمه وتفعيله ونوعه من حسابه فقط، ولا يُنشأ "فني" بلا حساب
+create or replace function public.guard_executor()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if coalesce(current_setting('app.exec_sync', true), 'off') = 'on' then return new; end if;
+  if tg_op = 'INSERT' then
+    if new.kind = 'internal' or new.profile_id is not null then
+      raise exception 'الفني يُضاف بإنشاء حساب له من صفحة الفنيين والمقاولين';
+    end if;
+  elsif old.profile_id is not null then
+    new.name := old.name; new.active := old.active; new.kind := old.kind; new.profile_id := old.profile_id;
+  elsif new.profile_id is not null or (old.kind = 'contractor' and new.kind = 'internal') then
+    raise exception 'المقاول لا يتحوّل إلى فني. الفني يُضاف بإنشاء حساب له';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.guard_executor() from public, anon, authenticated;
+drop trigger if exists crews_guard on public.crews;
+create trigger crews_guard before insert or update on public.crews for each row execute function public.guard_executor();
+
+-- الفني لا يغيّر منفّذه بنفسه (crew_id يضبطه الخادم فقط)
+create or replace function public.pin_profile_crew()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if coalesce(current_setting('app.exec_sync', true), 'off') <> 'on' then new.crew_id := old.crew_id; end if;
+  return new;
+end $$;
+revoke execute on function public.pin_profile_crew() from public, anon, authenticated;
+drop trigger if exists profiles_pin_crew on public.profiles;
+create trigger profiles_pin_crew before update of crew_id on public.profiles for each row execute function public.pin_profile_crew();
+
+-- الترحيل: منفّذ لكل فني موجود (يُعاد بأمان)
+update public.profiles set full_name = full_name where role = 'technician'
+  and not exists (select 1 from public.crews c where c.profile_id = profiles.id);
+

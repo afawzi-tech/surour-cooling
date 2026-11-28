@@ -49,16 +49,17 @@
      المعادلات - منقولة حرفياً من ملف VRF QC Tracker
      ========================================================== */
   const F = {
-    // Villa Tracker, الصف n:  D..P = النتائج
+    // Villa Tracker, الصف n:  D..Q = النتائج (14 مرحلة)
     row(u, cps, openNcrs) {
       const r = (k) => RES[u.results?.[k] || 'pending'];
       const vals = cps.map((c) => r(c.key));
       const Q = vals.filter((v) => v === 'Pass').length;                       // =COUNTIF(D:P,"Pass")
       const R = vals.filter((v) => v === 'Fail').length;                       // =COUNTIF(D:P,"Fail")
       const NA = vals.filter((v) => v === 'N/A').length;
-      const S = 13 - NA ? Q / (13 - NA) : 0;                                   // =IFERROR(Q/(13-COUNTIF(D:P,"N/A")),0)
+      const NN = cps.length;                                                   // عدد المراحل (14 منذ تقسيم التمديد)
+      const S = NN - NA ? Q / (NN - NA) : 0;                                   // =IFERROR(Q/(14-COUNTIF(D:Q,"N/A")),0)
       const T = openNcrs;                                                      // =COUNTIFS(NCR!C,A,NCR!H,"Open")
-      const U = R > 0 ? 'Has failure' : Q + NA === 13 ? 'Complete' : Q === 0 ? 'Not started' : 'In progress';
+      const U = R > 0 ? 'Has failure' : Q + NA === NN ? 'Complete' : Q === 0 ? 'Not started' : 'In progress';
       const ni = vals.findIndex((v) => v === 'Pending' || v === 'Fail');      // =INDEX($D$4:$P$4,MATCH(1,...))
       const V = U === 'Complete' ? '-' : ni >= 0 ? cps[ni] : '-';
       // =IF(OR(AND(I="Pass",OR(G<>"Pass",H<>"Pass")),AND(M="Pass",OR(G<>"Pass",H<>"Pass",K<>"Pass")),AND(N="Pass",M<>"Pass")),"SEQUENCE ALERT","")
@@ -98,7 +99,7 @@
         B7: rows.filter((x) => x.U === 'Has failure').length,
         B8: rows.filter((x) => x.W).length,
         B9: d.ncrs.filter((x) => x.status === 'open').length,
-        B10: B3 * 13 - sumNA ? sumPass / (B3 * 13 - sumNA) : 0,          // =IFERROR(SUM(B15:B27)/(B3*13-SUM(E15:E27)),0)
+        B10: B3 * cps.length - sumNA ? sumPass / (B3 * cps.length - sumNA) : 0,   // =IFERROR(SUM(B15:B28)/(B3*14-SUM(E15:E28)),0)
         per
       };
     }
@@ -108,7 +109,7 @@
   const pctText = (x) => '\u2066' + (Math.round((x || 0) * 1000) / 10) + '%\u2069';
 
   const STAGE_AR = { not_started: 'لم تبدأ', in_progress: 'جارية', done: 'مكتملة', na: 'لا تنطبق' };
-  // التقدّم: المكتملة ÷ (13 − لا تنطبق)، والمرحلة الحالية = أول مرحلة غير مكتملة
+  // التقدّم: المكتملة ÷ (عدد المراحل − لا تنطبق)، والمرحلة الحالية = أول مرحلة غير مكتملة
   // getStage(key) يعيد صف المرحلة أو { status: 'not_started' }
   function progress(checkpoints, getStage) {
     const list = checkpoints.map((c) => ({ c, s: getStage(c.key) }));

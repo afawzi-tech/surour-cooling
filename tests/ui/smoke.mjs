@@ -17,9 +17,9 @@ const ids = { admin: '00000000-0000-0000-0000-0000000000a1', tech: '00000000-000
   p1: '10000000-0000-0000-0000-000000000001', p2: '10000000-0000-0000-0000-000000000002', crew: '20000000-0000-0000-0000-000000000001' };
 const schema = readFileSync(join(ROOT, 'supabase/schema.sql'), 'utf8');
 const cpBlock = schema.slice(schema.indexOf('insert into public.qc_checkpoints'));
-const checkpoints = [...cpBlock.matchAll(/\('([a-z_]+)',\s*(\d+),\s*'([^']*)',\s*'([^']*)',\s*'([^']*)'\)/g)].slice(0, 13)
+const checkpoints = [...cpBlock.matchAll(/\('([a-z_]+)',\s*(\d+),\s*'([^']*)',\s*'([^']*)',\s*'([^']*)'\)/g)].slice(0, 14)
   .map(([, key, position, name_ar, name_en, itp_ref]) => ({ key, position: +position, name_ar, name_en, itp_ref }));
-if (checkpoints.length !== 13) throw new Error('لم أجد المراحل الـ13 في schema.sql');
+if (checkpoints.length !== 14) throw new Error('لم أجد المراحل الـ14 في schema.sql');
 const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const lim = { lim_pressure_drop: 0.02, lim_vacuum_max: 500, lim_vacuum_hold: 60, lim_charge_tol: 0.05 };
 const projects = [
@@ -44,7 +44,8 @@ const people = [
   { id: ids.tech, full_name: 'فني تجربة', role: 'technician', active: true, crew_id: ids.crew, created_at: day(-50) }];
 const TABLES = {
   projects, qc_checkpoints: checkpoints, project_stages: stages, unit_overview: units, units, test_records: tests, ncrs,
-  crews: [{ id: ids.crew, name: 'فرقة أحمد', kind: 'internal', active: true, governorates: ['بغداد'], created_at: day(-60) }],
+  crews: [{ id: ids.crew, name: 'فني تجربة', kind: 'internal', profile_id: ids.tech, active: true, governorates: ['بغداد'], created_at: day(-60) },
+    { id: '20000000-0000-0000-0000-000000000002', name: 'مقاول تجربة', kind: 'contractor', active: true, governorates: [], created_at: day(-60) }],
   crew_unit_stats: [{ crew_id: ids.crew, project_id: ids.p2, units: 3, done: 1, in_progress: 0, failing: 1 }],
   stage_requests: [{ id: '50000000-0000-0000-0000-000000000001', project_id: ids.p1, checkpoint: 'equipment_set', action: 'start', status: 'pending',
     requested_by: ids.tech, requested_at: day(-1) }],
