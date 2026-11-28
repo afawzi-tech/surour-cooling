@@ -13,7 +13,8 @@
   const S = A.state;
   const X = window.XLSX_LITE;
   const F = A.F;
-  const R = { nowCardPart: (...a) => window.Reports?.nowCardPart(...a) || null, stepBadge: (...a) => window.Reports?.stepBadge(...a) || null, stageHistory: (...a) => window.Reports?.stageHistory(...a) || null };
+  const R = { nowCardPart: (...a) => window.Reports?.nowCardPart(...a) || null, stepBadge: (...a) => window.Reports?.stepBadge(...a) || null, stageHistory: (...a) => window.Reports?.stageHistory(...a) || null,
+    pendingFor: (...a) => window.Reports?.pendingFor(...a) || null, lastFor: (...a) => window.Reports?.lastFor(...a) || null };
   let W = A.unitWords({});   // كلمات الوحدة (فيلا، شقة، طابق…) للمشروع المفتوح
 
   const SHEETS = [
@@ -262,13 +263,46 @@
     return h('div', { class: 'stages' },
       h('section', { class: 'prog-head' },
         h('div', { class: 'ph-pct' }, just && just.pct !== sp.pct ? slidePct(just.pct, sp.pct) : h('strong', null, A.pctText(sp.pct)), h('span', null, 'إنجاز المشروع')),
-        h('div', { class: 'ph-bar' }, h('div', { class: 'seg-bar', 'aria-hidden': 'true' }, sp.list.map(({ c, s }, i) => h('i', { class: ST_CLS[s.status] + (just?.done === c.key ? ' just' : ''), style: { '--i': String(i) } }))),
+        h('div', { class: 'ph-bar' }, stageStrip(p, sp, just, staff),
           h('p', null, `${num(sp.done)} من ${num(sp.total)} مراحل مكتملة` + (sp.total < total ? ` (${num(total - sp.total)} لا تنطبق)` : '')))),
       panel || null,
       h('section', { class: 'steps-wrap' },
         h('div', { class: 'row between' }, h('h2', null, 'كل المراحل'),
           staff ? h('button', { type: 'button', class: 'btn sm', onClick: () => assignDialog(p) }, 'إسناد مراحل لمنفّذ') : null),
         staff ? h('p', { class: 'muted small' }, 'اضغط أي مرحلة لتعديل حالتها أو تواريخها أو المنفّذ أو عدد الكوادر أو الملاحظات.') : null, steps));
+  }
+
+  /* شريط المراحل: لكل مرحلة اسمها وحصتها من المشروع.
+     برتقالي = تقرير فني بانتظار المراجعة. أحمر = آخر تقرير عليها مرفوض، أو جارية والمشروع فات موعد تسليمه. */
+  function stageFlag(p, x) {
+    const { c, s } = x;
+    if (s.status === 'done' || s.status === 'na') return '';
+    if (R.pendingFor(p, c.key)) return 'review';
+    const last = R.lastFor(p, c.key);
+    if (last && last.status === 'rejected') return 'problem';
+    if (s.status === 'in_progress' && p.due_date && p.due_date < window.Core.todayStr()) return 'problem';
+    return '';
+  }
+  function stageStrip(p, sp, just, staff) {
+    const share = sp.total ? 1 / sp.total : 0;
+    const FLAG_AR = { review: 'تحتاج مراجعة', problem: 'فيها مشكلة' };
+    let any = false;
+    const items = sp.list.map((x, i) => {
+      const { c, s } = x;
+      const flag = stageFlag(p, x);
+      if (flag) any = true;
+      const label = `${c.name_ar}: ${A.STAGE_AR[s.status]}` + (flag ? ` (${FLAG_AR[flag]})` : '');
+      const inner = [h('i', { class: 'ss-fill', 'aria-hidden': 'true' }),
+        h('span', { class: 'ss-name' }, c.name_ar),
+        h('span', { class: 'ss-pct' }, s.status === 'na' ? 'لا تنطبق' : A.pctText(share))];
+      const cls = `ss-seg ${ST_CLS[s.status]}${flag ? ' ' + flag : ''}${just?.done === c.key ? ' just' : ''}`;
+      return h('li', { style: { '--i': String(i) } }, staff
+        ? h('button', { type: 'button', class: cls, title: label, 'aria-label': label + '. تعديل', onClick: () => stageDialog(p, c) }, inner)
+        : h('div', { class: cls, title: label, role: 'img', 'aria-label': label }, inner));
+    });
+    return h('div', { class: 'ss-wrap' },
+      h('ol', { class: 'stage-strip', 'aria-label': 'مراحل المشروع' }, items),
+      any ? h('p', { class: 'ss-legend' }, h('span', null, h('span', { class: 'ss-key review' }), ' تحتاج مراجعة'), h('span', null, h('span', { class: 'ss-key problem' }), ' فيها مشكلة (تقرير مرفوض أو فات موعد التسليم)')) : null);
   }
 
   // إسناد عدة مراحل (أو المشروع كله) لفرقة أو مقاول بضغطة

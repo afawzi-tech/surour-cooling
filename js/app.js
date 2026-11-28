@@ -180,6 +180,7 @@
   const go = (path) => { location.hash = '#/' + path; };
   window.addEventListener('hashchange', () => render());
   const views = {};
+  const TECH_PAGES = new Set(['tasks', 'projects', 'project', 'calendar', 'techs', 'notifications']);
 
   function render() {
     clear(root);
@@ -190,6 +191,8 @@
 
     const r = parseRoute();
     // مشروع واحد فقط؟ افتحه مباشرة مثل فتح ملف Excel
+    // الفني يرى أربع صفحات فقط: مهامي، المشاريع (وصفحة المشروع)، تقويم المواعيد، أدائي، ومعها الإشعارات
+    if (!isStaff() && !TECH_PAGES.has(r.name)) { location.replace('#/' + (window.Tasks ? 'tasks' : 'projects')); return; }
     let v = views[r.name] || views.home;
     if (v.allow && !v.allow()) v = views.home;
     const title = typeof v.title === 'function' ? v.title(r) : v.title;
@@ -205,7 +208,7 @@
     state._dirty = false;
     main.addEventListener('input', () => { state._dirty = true; });
     const [side, mtop, mbar, dtop] = topbar(r);
-    root.appendChild(h('div', { class: 'app app-side' }, side, h('div', { class: 'app-col' }, dtop, mtop, main), mbar));
+    root.appendChild(h('div', { class: 'app app-side' }, side, h('div', { class: 'app-col' }, dtop, mtop, window.Collab?.pushBanner ? window.Collab.pushBanner() : null, main), mbar));
     const done = (n) => { clear(main).appendChild(n); if (entering) { main.classList.add('enter'); countUp(main); } };
     const out = v.render(r);
     if (out instanceof Promise) {
@@ -285,7 +288,13 @@
   function topbar(r) {
     const p = r.name === 'project' ? state.projects.find((x) => x.id === r.id) : null;
     const navOn = p && isCompound(p) ? 'compounds' : p ? 'projects' : r.name;
-    const menu = [
+    const menu = !isStaff() ? [
+      // الفني: أربع صفحات فقط (قرار المستخدم)
+      ['tasks', 'مهامي', !!window.Tasks],
+      ['projects', 'المشاريع', true],
+      ['calendar', 'تقويم المواعيد', true],
+      ['techs', 'أدائي', true]
+    ].filter((x) => x[2]) : [
       ['home', 'لوحة التحكم', true],
       ['projects', 'المشاريع', true],
       ['tasks', isStaff() ? 'المهام' : 'مهامي', !!window.Tasks],
@@ -318,13 +327,13 @@
     btns[0].onclick = toggleTheme; btns[1].onclick = changePassword; btns[2].onclick = signOut;
     return [
       h('aside', { class: 'side', 'aria-label': 'القائمة الرئيسية' },
-        h('a', { href: '#/home', class: 'side-logo', onClick: stay('home') }, logo(), h('span', null, 'منصة المشاريع')),
+        h('a', { href: isStaff() ? '#/home' : '#/tasks', class: 'side-logo', onClick: stay('home') }, logo(), h('span', null, 'منصة المشاريع')),
         window.Collab ? window.Collab.bell('side-bell') : null,
         window.Insights ? h('button', { type: 'button', class: 'side-search', onClick: () => window.Insights.search() }, icon('search'), h('span', null, 'بحث'), h('kbd', { dir: 'ltr' }, 'Ctrl K')) : null,
         h('nav', { class: 'side-nav' }, menu.map(link)),
         p ? h('div', { class: 'side-proj' }, h('small', null, 'المشروع المفتوح'), h('a', { href: '#/project/' + p.id }, p.client)) : null,
         me),
-      h('header', { class: 'mtop' }, h('a', { href: '#/home', onClick: stay('home') }, logo()), p ? h('span', { class: 'mtop-crumb' }, p.client) : null,
+      h('header', { class: 'mtop' }, h('a', { href: isStaff() ? '#/home' : '#/tasks', onClick: stay('home') }, logo()), p ? h('span', { class: 'mtop-crumb' }, p.client) : null,
         window.Collab ? window.Collab.bell('mtop-bell') : null,
         window.Insights ? h('button', { type: 'button', class: 'mtop-search', 'aria-label': 'بحث', onClick: () => window.Insights.search() }, icon('search')) : null),
       // في صفحات المجمّع يظهر شريط المجمّع السفلي بدل هذا
@@ -348,7 +357,7 @@
       h('span', { class: 'si-ic', 'aria-hidden': 'true' }, ico), h('span', null, h('b', null, title), h('small', null, sub)));
     const items = [
       isStaff() ? item('🏗️', 'مشروع جديد', 'بيت، عمارة، مبنى، أو مجمّع سكني', newProject) : null,
-      item('📷', 'تقرير مرحلة بصورة', isStaff() ? 'تقارير الفنيين والموافقة عليها' : 'بلّغ عن بدء أو إكمال مرحلة فرقتك', () => go(isStaff() ? 'reports' : 'home')),
+      item('📷', 'تقرير مرحلة بصورة', isStaff() ? 'تقارير الفنيين والموافقة عليها' : 'بلّغ عن بدء أو إكمال مرحلة فرقتك', () => go(isStaff() ? 'reports' : 'tasks')),
       item('🔎', 'بحث عن مشروع', 'بالاسم أو العميل أو الهاتف', () => { go('projects'); setTimeout(() => document.querySelector('.pl-search')?.focus(), 400); }),
       isStaff() ? item('👷', 'فرقة أو مقاول', 'إضافة منفّذ جديد', () => go('crews')) : null
     ];
@@ -853,7 +862,11 @@
       };
       const row = (r) => {
         const p = r.p;
-        return h('tr', { class: 'pl-row' + (r.sc?.late ? ' late' : '') },
+        // الصف كله يفتح المشروع (لا فقط الاسم)، إلا إذا ضُغط رابط أو حُدّد نص
+        return h('tr', { class: 'pl-row' + (r.sc?.late ? ' late' : ''), onClick: (e) => {
+          if (e.target.closest('a, button, input, select') || String(window.getSelection?.() || '')) return;
+          go('project/' + p.id);
+        } },
           h('td', { class: 'c-name' }, h('a', { href: '#/project/' + p.id, class: 'pl-link' },
             h('span', { class: 'st-ring xs ' + (r.sc?.late || r.bad ? 'bad' : r.why.length ? 'warn' : r.status), style: ringStyle(r.pct), 'aria-hidden': 'true' }, h('span', { class: 'st-face' }, h('b', null, initials(p.client)))),
             h('b', null, mark(p.client))),
@@ -1316,9 +1329,46 @@
       fail: cu.reduce((a, x) => a + x.failing, 0), ip: cu.reduce((a, x) => a + x.in_progress, 0), at: cu };
     return st;
   }
+  // تعديل فني من صفحة الفرق: الاسم والفرقة والتفعيل (للمدير؛ الخادم يسمح بتعديل الملفات للمدير فقط)
+  function techDialog(u) {
+    const name = h('input', { maxlength: 120, value: u.full_name || '' });
+    const crew = h('select', null, h('option', { value: '' }, 'بدون فرقة'),
+      state.crews.filter((c) => c.kind === 'internal' && (c.active || c.id === u.crew_id)).map((c) => h('option', { value: c.id, selected: c.id === u.crew_id }, c.name)));
+    const act = h('input', { type: 'checkbox', checked: u.active });
+    const roleSel = h('select', null, Object.entries(ROLES).map(([v, l]) => h('option', { value: v, selected: v === u.role }, l)));
+    modal('تعديل الفني', h('div', { class: 'form-grid' },
+      field('الاسم', name, { wide: true }), field('الفرقة', crew, { wide: true, hint: 'يبلّغ عن المراحل المسندة لفرقته فقط' }),
+      field('الدور', roleSel, { wide: true, hint: 'إذا صار مشرفاً أو مديراً ينتقل إلى صفحة المستخدمين' }),
+      h('label', { class: 'check wide' }, act, ' مفعّل (يقدر يدخل التطبيق). لمن ترك العمل أزل العلامة بدل الحذف حتى تبقى سجلاته.')),
+    [{ label: 'حفظ', cls: 'primary', run: async () => {
+      const v = { full_name: name.value.trim(), crew_id: crew.value || null, active: act.checked, role: roleSel.value };
+      if (!v.full_name) { toast('اكتب الاسم', 'error'); return false; }
+      const r = await state.sb.from('profiles').update(v).eq('id', u.id).select().maybeSingle();
+      if (r.error || !r.data) { fail(r.error || 'permission denied'); return false; }
+      if (state.people) state.people[u.id] = r.data.full_name;
+      toast('تم الحفظ'); render();
+    } }]);
+  }
+
   views.crews = {
     title: 'الفرق والمقاولون',
-    render(r) {
+    async render(r) {
+      // الفنيون مع فرقهم (كانوا في صفحة المستخدمين)
+      const pr = isStaff() ? await state.sb.from('profiles').select('id, full_name, role, crew_id, active').eq('role', 'technician').order('full_name') : { data: [] };
+      const techs = pr.error ? [] : pr.data;
+      const techRow = (u) => h('li', { class: 'ct-row' + (u.active ? '' : ' off') },
+        h('span', { class: 'cd-face u-av', 'aria-hidden': 'true' }, initials(u.full_name)),
+        h('a', { href: '#/techs/' + u.id, class: 'ct-name' }, u.full_name || '—'),
+        u.active ? null : h('small', { class: 'chip' }, 'موقوف'),
+        isAdmin() ? h('button', { type: 'button', class: 'btn ghost sm', onClick: () => techDialog(u) }, 'تعديل') : null);
+      const techBox = (c) => {
+        if (c.kind !== 'internal' || !isStaff()) return null;
+        const mine = techs.filter((u) => u.crew_id === c.id);
+        return h('div', { class: 'cc-techs' }, h('div', { class: 'row between' }, h('h3', null, `الفنيون (${num(mine.length)})`),
+          isAdmin() ? h('button', { type: 'button', class: 'btn sm', onClick: () => newUser({ tech: true, crew: c.id }) }, '+ فني') : null),
+          mine.length ? h('ul', { class: 'ct-list' }, mine.map(techRow)) : h('p', { class: 'muted small' }, 'لا يوجد فنيون في هذه الفرقة بعد.'));
+      };
+      const loose = techs.filter((u) => !u.crew_id || !state.crews.some((c) => c.id === u.crew_id));
       const tab = r.id === 'contractor' ? 'contractor' : r.id === 'internal' ? 'internal' : 'all';
       const cpN = Object.fromEntries(state.checkpoints.map((c) => [c.key, c.name_ar]));
       const edit = (c = { kind: tab === 'contractor' ? 'contractor' : 'internal' }) => {
@@ -1392,14 +1442,20 @@
               h('div', null, h('dd', null, pctText(st.units.n ? st.units.done / st.units.n : 0)), h('dt', null, 'نسبة المكتمل'))),
             h('ul', { class: 'cc-at' }, st.units.at.map((x) => {
               return h('li', null, h('a', { href: '#/project/' + x.p.id }, x.p.client), ` · ${unitCount(x.p, x.units)}، المكتمل ${num(x.done)}` + (x.failing ? `، ${num(x.failing)} فيها فشل` : '')); }))) : null,
+          techBox(c),
           isStaff() ? h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn sm', onClick: () => edit(c) }, 'تعديل'),
             isAdmin() ? h('button', { type: 'button', class: 'btn sm ghost danger-text', onClick: () => del(c) }, 'حذف') : null) : null);
       };
       return h('div', { class: 'stack crews-page' },
-        h('div', { class: 'row between' }, h('h1', null, 'الفرق والمقاولون'), isStaff() ? h('button', { type: 'button', class: 'btn primary', onClick: () => edit() }, '+ إضافة') : null),
+        h('div', { class: 'row between' }, h('h1', null, 'الفرق والمقاولون'), h('div', { class: 'row' },
+          isAdmin() ? h('button', { type: 'button', class: 'btn', onClick: () => newUser({ tech: true }) }, '+ فني') : null,
+          isStaff() ? h('button', { type: 'button', class: 'btn primary', onClick: () => edit() }, '+ فرقة أو مقاول') : null)),
         h('p', { class: 'muted' }, 'كل مرحلة في المشروع، وكل وحدة في المجمّعات، تُسند لمنفّذ: فرقة من فنيي الشركة أو مقاول تنفيذ. الأداء يُحسب من المراحل والوحدات المسندة لكل منفّذ.'),
         h('nav', { class: 'sheet-tabs' }, [['all', `الكل (${state.crews.length})`], ['internal', `فرق الشركة (${n('internal')})`], ['contractor', `المقاولون (${n('contractor')})`]].map(([k, l]) =>
           h('a', { href: '#/crews' + (k === 'all' ? '' : '/' + k), class: 'sheet-tab' + (k === tab ? ' on' : ''), 'aria-current': k === tab ? 'page' : null }, l))),
+        tab !== 'contractor' && loose.length ? h('section', { class: 'card ct-loose' }, h('h2', null, `فنيون بلا فرقة (${num(loose.length)})`),
+          h('p', { class: 'muted small' }, 'لا يقدرون يبلّغون عن أي مرحلة حتى تختار فرقتهم.' + (isAdmin() ? ' اضغط "تعديل".' : '')),
+          h('ul', { class: 'ct-list' }, loose.map(techRow))) : null,
         list.length ? h('ul', { class: 'crew-cards' }, list.map(card))
           : empty(tab === 'contractor' ? 'لا يوجد مقاولون بعد' : 'لا توجد فرق بعد', isStaff() ? 'أضف من زر "+ إضافة".' : 'يضيفها المدير أو المشرف.'),
         h('p', { class: 'd2-note muted small' }, '"يوم للمرحلة" = متوسط الأيام من بدء المرحلة إلى انتهائها. "بعد موعد التسليم" = مراحل اكتملت بعد تاريخ تسليم مشروعها.'));
@@ -1409,32 +1465,42 @@
   /* ---------- المستخدمون ---------- */
   // الإنشاء عبر دالة على خادم Supabase (admin-create-user) تتحقق أن الطالب مدير.
   // مفتاح service_role يبقى على الخادم ولا يصل للواجهة.
-  function newUser() {
+  // opts.tech: فني جديد من صفحة الفرق (الدور ثابت، والفرقة opts.crew)
+  function newUser(opts = {}) {
     const name = h('input', { maxlength: 120, autocomplete: 'off' });
     const email = h('input', { type: 'email', dir: 'ltr', maxlength: 200, autocomplete: 'off', inputmode: 'email' });
     const pass = h('input', { type: 'text', dir: 'ltr', maxlength: 72, autocomplete: 'new-password', spellcheck: 'false' });
-    const roleSel = h('select', null, Object.entries(ROLES).map(([v, l]) => h('option', { value: v, selected: v === 'technician' }, l)));
+    const roleSel = h('select', null, Object.entries(ROLES).filter(([v]) => (opts.tech ? v === 'technician' : v !== 'technician'))
+      .map(([v, l]) => h('option', { value: v, selected: v === (opts.tech ? 'technician' : 'supervisor') }, l)));
+    const crewSel = h('select', null, h('option', { value: '' }, 'بدون فرقة'),
+      state.crews.filter((c) => c.kind === 'internal' && c.active).map((c) => h('option', { value: c.id, selected: c.id === opts.crew }, c.name)));
     const gen = () => {
       const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ', dig = '23456789';
       const r = new Uint32Array(10); crypto.getRandomValues(r);
       pass.value = Array.from(r, (x, i) => (i % 3 === 2 ? dig : abc)[x % (i % 3 === 2 ? dig.length : abc.length)]).join('');
     };
     gen();
-    modal('مستخدم جديد', h('div', { class: 'form-grid' },
+    modal(opts.tech ? 'فني جديد' : 'مستخدم جديد', h('div', { class: 'form-grid' },
       field('الاسم', name, { wide: true }), field('البريد الإلكتروني', email, { wide: true }),
       field('كلمة المرور', pass, { hint: '8 أحرف على الأقل، فيها حروف إنجليزية وأرقام' }),
       h('div', { class: 'field' }, h('label', null, '\u00a0'), h('button', { type: 'button', class: 'btn', onClick: gen }, 'كلمة مرور جديدة')),
-      field('الدور', roleSel, { wide: true, hint: 'الفني يشاهد، ويسجّل قراءات الفحص، ويبلّغ عن مراحل فرقته مع صورة. اختر فرقته من الجدول بعد الإنشاء' })),
+      opts.tech ? field('الفرقة', crewSel, { wide: true, hint: 'الفني يبلّغ عن المراحل المسندة لفرقته فقط' })
+        : field('الدور', roleSel, { wide: true, hint: 'الفنيون يُضافون من صفحة الفرق والمقاولين' })),
     [{ label: 'إنشاء الحساب', cls: 'primary', run: async () => {
       const v = { full_name: name.value.trim(), email: email.value.trim().toLowerCase(), password: pass.value, role: roleSel.value };
       if (!v.full_name) { toast('اكتب الاسم', 'error'); return false; }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) { toast('البريد الإلكتروني غير صحيح', 'error'); return false; }
       if (!strongEnough(v.password)) { toast('كلمة المرور 8 أحرف على الأقل، وفيها حروف إنجليزية وأرقام', 'error'); return false; }
-      const { error } = await state.sb.functions.invoke('admin-create-user', { body: v });
+      const { data: made, error } = await state.sb.functions.invoke('admin-create-user', { body: v });
       if (error) {
         let msg = '';
         try { msg = (await error.context.json()).error; } catch (e) { /* */ }
         toast(msg || errText(error), 'error'); return false;
+      }
+      // الفني: ربطه بفرقته مباشرة
+      if (opts.tech && crewSel.value && made?.profile?.id) {
+        const u = await state.sb.from('profiles').update({ crew_id: crewSel.value }).eq('id', made.profile.id).select().maybeSingle();
+        if (u.error || !u.data) toast('أُنشئ الحساب، لكن تعذّر ربطه بالفرقة. اختر فرقته من زر "تعديل"', 'error');
       }
       // بطاقة الدخول تظهر مرة واحدة لترسلها للشخص
       const text = `حسابك في تطبيق متابعة مشاريع سرور\nالرابط: ${location.origin}${location.pathname}\nالبريد: ${v.email}\nكلمة المرور: ${v.password}\nبعد أول دخول غيّرها من زر "كلمة المرور" في القائمة.`;
@@ -1451,8 +1517,11 @@
   views.users = {
     title: 'المستخدمون', allow: isAdmin,
     async render() {
-      const { data, error } = await state.sb.from('profiles').select('*').order('created_at');
+      const { data: all, error } = await state.sb.from('profiles').select('*').order('created_at');
       if (error) throw error;
+      // الفنيون صاروا في صفحة الفرق والمقاولين
+      const data = all.filter((u) => u.role !== 'technician');
+      const techN = all.length - data.length;
       const save = async (u, patch) => {
         const r = await state.sb.from('profiles').update(patch).eq('id', u.id).select().maybeSingle();
         if (r.error || !r.data) { fail(r.error || 'permission denied'); return render(); }
@@ -1462,26 +1531,24 @@
       };
       return h('div', { class: 'stack' },
         h('div', { class: 'row between' }, h('h1', null, 'المستخدمون'), h('button', { type: 'button', class: 'btn primary', onClick: newUser }, '+ مستخدم جديد')),
-        h('p', { class: 'muted' }, 'غيّر الاسم أو الدور أو الفرقة من الجدول ويُحفظ وحده. الفني يبلّغ عن بدء وإكمال المراحل المسندة لفرقته فقط. لإيقاف شخص ترك العمل، أزل علامة "مفعّل" بدل الحذف حتى تبقى سجلاته.'),
+        h('p', { class: 'muted' }, 'المديرون والمشرفون. غيّر الاسم أو الدور من الجدول ويُحفظ وحده. لإيقاف شخص ترك العمل، أزل علامة "مفعّل" بدل الحذف حتى تبقى سجلاته.'),
+        h('p', { class: 'calm' }, `الفنيون (${num(techN)}) يُضافون ويُعدَّلون من `, h('a', { href: '#/crews', class: 'link' }, 'صفحة الفرق والمقاولين'), '، كل فني مع فرقته.'),
         h('section', { class: 'card' }, h('div', { class: 'table-wrap' }, h('table', { class: 'table' },
-          h('thead', null, h('tr', null, h('th', null, 'الاسم'), h('th', null, 'الدور'), h('th', null, 'الفرقة'), h('th', null, 'مفعّل'), h('th', null, 'أُضيف'))),
+          h('thead', null, h('tr', null, h('th', null, 'الاسم'), h('th', null, 'الدور'), h('th', null, 'مفعّل'), h('th', null, 'أُضيف'))),
           h('tbody', null, data.map((u) => {
             const me = u.id === state.user.id;
             return h('tr', { class: 'u-row' + (u.active ? '' : ' off') },
               h('td', { class: 'u-name' }, h('span', { class: 'cd-face u-av', 'aria-hidden': 'true' }, initials(u.full_name)), h('input', { value: u.full_name, maxlength: 120, 'aria-label': 'الاسم', onChange: (e) => save(u, { full_name: e.target.value.trim() }) })),
               h('td', { 'data-l': 'الدور' }, h('select', { disabled: me, 'aria-label': 'الدور', onChange: (e) => save(u, { role: e.target.value }) },
                 Object.entries(ROLES).map(([v, l]) => h('option', { value: v, selected: u.role === v }, l)))),
-              // الفني يبلّغ عن مراحل فرقته فقط
-              h('td', { 'data-l': 'الفرقة' }, h('select', { 'aria-label': 'الفرقة', onChange: (e) => save(u, { crew_id: e.target.value || null }) },
-                h('option', { value: '' }, 'بدون فرقة'),
-                state.crews.filter((c) => c.kind === 'internal' && (c.active || c.id === u.crew_id)).map((c) => h('option', { value: c.id, selected: u.crew_id === c.id }, c.name)))),
               h('td', { 'data-l': 'مفعّل' }, h('input', { type: 'checkbox', checked: u.active, disabled: me, 'aria-label': 'مفعّل', onChange: (e) => save(u, { active: e.target.checked }) })),
               h('td', { 'data-l': 'أُضيف' }, h('span', { dir: 'ltr' }, date(u.created_at))));
           }))))),
         h('section', { class: 'card' }, h('h2', null, 'الصلاحيات'), h('div', { class: 'table-wrap' }, h('table', { class: 'table compact' },
           h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'مدير'), h('th', null, 'مشرف'), h('th', null, 'فني'))),
           h('tbody', null, [
-            ['عرض كل المشاريع والمراحل والفرق وبيانات العملاء', 1, 1, 1],
+            ['عرض المشاريع ومراحلها وبيانات العملاء، وتقويم المواعيد', 1, 1, 1],
+            ['لوحة التحكم، والفرق والمقاولون، والمجمّعات، وسجل التقارير (الفني يرى: مهامي، المشاريع، المواعيد، أدائي)', 1, 1, 0],
             ['تسجيل قراءات الفحص في المجمّعات', 1, 1, 1],
             ['إنشاء المشاريع وتعديل بياناتها ومواعيدها', 1, 1, 0],
             ['التبليغ عن بدء أو إكمال مرحلة مسندة لفرقته (مع صورة)', 0, 0, 1],

@@ -94,8 +94,36 @@
         device: navigator.userAgent.slice(0, 200) }, { onConflict: 'endpoint' });
       if (r.error) throw r.error;
       toast('تفعّلت الإشعارات على هذا الجهاز');
+      testPush();
     } catch (e) { A.fail(e); }
     A.render();
+  }
+  // إشعار تجريبي من الهاتف نفسه: يتأكد المستخدم أن الصوت والإذن يعملان
+  async function testPush() {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification('سرور', { body: 'الإشعارات شغّالة على هذا الجهاز. هكذا راح توصلك التنبيهات.', dir: 'rtl', lang: 'ar',
+        icon: 'img/icons/icon-192.png', badge: 'img/icons/favicon-64.png', tag: 'sorror-test', renotify: true, data: { link: '#/notifications' } });
+    } catch (e) { toast('تعذّر عرض الإشعار التجريبي', 'error'); }
+  }
+  // شريط أعلى الصفحة يدعو لتفعيل الإشعارات إذا ما تفعّلت على هذا الجهاز (يُخفى 7 أيام عند "ليس الآن")
+  const HIDE_KEY = 'sorror_push_hide';
+  function pushBanner() {
+    const box = h('div', { class: 'push-banner is-hidden', role: 'region', 'aria-label': 'الإشعارات' });
+    let hidden = 0;
+    try { hidden = Number(localStorage.getItem(HIDE_KEY) || 0); } catch (e) { /* */ }
+    if (Date.now() - hidden < 7 * 864e5 || location.hash.startsWith('#/notifications')) return box;
+    pushState().then((st) => {
+      if (st !== 'off' && st !== 'ios-install') return;
+      const later = h('button', { type: 'button', class: 'btn ghost sm', onClick: () => { try { localStorage.setItem(HIDE_KEY, String(Date.now())); } catch (e) { /* */ } box.remove(); } }, 'ليس الآن');
+      box.replaceChildren(h('span', { class: 'pb-ic', 'aria-hidden': 'true' }, '🔔'),
+        h('span', { class: 'pb-txt' }, h('b', null, st === 'off' ? 'فعّل الإشعارات على هذا الجهاز' : 'حتى توصلك الإشعارات على الآيفون'),
+          h('small', null, st === 'off' ? 'حتى يوصلك صوت تنبيه بالتقارير والمهام حتى لو التطبيق مسدود.'
+            : 'ثبّت التطبيق: زر المشاركة في Safari ← "إضافة إلى الشاشة الرئيسية"، وافتحه من الأيقونة.')),
+        st === 'off' ? h('button', { type: 'button', class: 'btn primary sm', onClick: enablePush }, 'تفعيل') : null, later);
+      box.classList.remove('is-hidden');
+    }).catch(() => {});
+    return box;
   }
   async function disablePush() {
     const reg = await navigator.serviceWorker.getRegistration();
@@ -111,7 +139,9 @@
     const box = h('section', { class: 'nt-push' }, h('p', { class: 'muted small' }, 'جارٍ التحقق من الإشعارات على هذا الجهاز…'));
     pushState().then((st) => {
       const T = {
-        on: ['🔔 الإشعارات مفعّلة على هذا الجهاز', 'تصلك حتى لو كان التطبيق مسدوداً.', h('button', { type: 'button', class: 'btn ghost sm', onClick: disablePush }, 'إيقاف على هذا الجهاز')],
+        on: ['🔔 الإشعارات مفعّلة على هذا الجهاز', 'تصلك حتى لو كان التطبيق مسدوداً.', h('div', { class: 'row' },
+          h('button', { type: 'button', class: 'btn sm', onClick: testPush }, 'إشعار تجريبي'),
+          h('button', { type: 'button', class: 'btn ghost sm', onClick: disablePush }, 'إيقاف على هذا الجهاز'))],
         off: ['فعّل الإشعارات على هذا الجهاز', 'حتى توصلك التقارير والمهام والإشارات على الموبايل، حتى لو التطبيق مسدود.', h('button', { type: 'button', class: 'btn primary', onClick: enablePush }, 'تفعيل الإشعارات')],
         denied: ['الإشعارات ممنوعة في هذا المتصفح', 'اسمح بها من إعدادات المتصفح للموقع، ثم ارجع هنا.', null],
         'ios-install': ['على الآيفون: ثبّت التطبيق أولاً', 'من Safari اضغط زر المشاركة ثم "إضافة إلى الشاشة الرئيسية"، وافتح التطبيق من الأيقونة وفعّل الإشعارات من هنا.', null],
@@ -323,5 +353,5 @@
     } }]);
   }
 
-  window.Collab = { bell, loadNotes, thread, talkPanel, filesPanel, pushCard };
+  window.Collab = { bell, loadNotes, thread, talkPanel, filesPanel, pushCard, pushBanner };
 })();

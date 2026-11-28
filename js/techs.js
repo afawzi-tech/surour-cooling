@@ -172,8 +172,8 @@
           stat(num(t.afterDue), 'بعد موعد التسليم', t.afterDue > 0),
           stat(num(x.team_ncrs), x.team_ncrs_open ? `NCR، مفتوحة ${num(x.team_ncrs_open)}` : 'NCR', x.team_ncrs_open > 0)),
         t.units ? h('p', { class: 'small' }, `في المجمّعات: ${num(t.units)} وحدة، فيها فشل الآن ${num(t.failing)}.`) : null,
-        h('a', { href: '#/crews', class: 'link small' }, 'صفحة الفرق')]
-          : h('p', { class: 'calm muted' }, A.isAdmin() ? 'لم تُحدَّد فرقته. اخترها من صفحة المستخدمين.' : 'لم تُحدَّد الفرقة بعد. يحدّدها المدير.')),
+        A.isStaff() ? h('a', { href: '#/crews', class: 'link small' }, 'صفحة الفرق') : null]
+          : h('p', { class: 'calm muted' }, A.isAdmin() ? 'لم تُحدَّد فرقته. اخترها من صفحة الفرق والمقاولين.' : 'لم تُحدَّد الفرقة بعد. يحدّدها المدير.')),
       box);
   }
 

@@ -989,6 +989,7 @@ button.sp-row:focus-visible { outline: 2px solid var(--sky); }
 .pl-table td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; font-size: var(--fs-base); }
 .pl-table td small { display: block; color: var(--muted); font-size: var(--fs-sm); }
 .pl-row:last-child td { border-bottom: 0; }
+.pl-row { cursor: pointer; }
 .pl-row:hover td { background: var(--surface-2); }
 .c-name a { color: var(--text); text-decoration: none; }
 .c-name a:hover b { text-decoration: underline; color: var(--brand); }
@@ -1987,3 +1988,55 @@ b, strong { font-weight: 700; }
 }
 :root[data-theme="dark"] .d-hero::before { opacity: .45; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .d-hero::before { opacity: .45; } }
+
+/* ---------- شريط المراحل بالأسماء والحصص (صفحة المشروع) ---------- */
+.ss-wrap { min-width: 0; }
+.stage-strip { list-style: none; margin: 0; padding: 2px 0 6px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(84px, 1fr);
+  gap: 4px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.stage-strip li { scroll-snap-align: start; min-width: 0; }
+.ss-seg { display: flex; flex-direction: column; gap: 3px; width: 100%; height: 100%; padding: 0 0 6px; margin: 0; font: inherit; text-align: start;
+  background: none; border: 0; border-radius: 6px; color: var(--ink, inherit); cursor: default; }
+button.ss-seg { cursor: pointer; }
+button.ss-seg:hover .ss-fill { filter: brightness(.95); }
+button.ss-seg:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+.ss-fill { display: block; height: 10px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--line); }
+.ss-seg.dn .ss-fill { background: var(--sky); border-color: var(--sky); }
+.ss-seg.ip .ss-fill { background: repeating-linear-gradient(-45deg, var(--sky) 0 4px, var(--sky-soft, #E1F1FA) 4px 8px); border-color: var(--sky); }
+.ss-seg.na { opacity: .45; }
+.ss-name { font-size: var(--fs-2xs, 14px); font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
+.ss-pct { font-size: var(--fs-2xs, 14px); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ss-seg.review .ss-fill { background: var(--warn-c, #F08A24); border-color: var(--warn-c, #F08A24); }
+.ss-seg.review .ss-name { color: var(--warn-ink, #9A4A00); }
+.ss-seg.problem .ss-fill { background: var(--danger); border-color: var(--danger); }
+.ss-seg.problem .ss-name { color: var(--danger); }
+.ss-seg.review, .ss-seg.problem { background: var(--warn-soft, #FFF3E4); padding-inline: 4px; }
+.ss-seg.problem { background: var(--danger-soft); }
+.ss-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 4px 0 0; font-size: var(--fs-2xs, 14px); color: var(--muted); }
+.ss-key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; }
+.ss-key.review { background: var(--warn-c, #F08A24); }
+.ss-key.problem { background: var(--danger); }
+.main.enter .stage-strip li { animation: page-in var(--dur-2) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 25ms); }
+.ss-seg.just .ss-fill { transform-origin: right center; animation: seg-fill var(--dur-3) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .main.enter .stage-strip li, .ss-seg.just .ss-fill { animation: none; } }
+
+/* الفنيون داخل بطاقة الفرقة */
+.cc-techs { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+.cc-techs h3 { margin: 0; font-size: var(--fs-base, 16px); }
+.ct-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.ct-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.ct-row.off { opacity: .6; }
+.ct-row .u-av { width: 38px; height: 38px; font-size: 13px; flex: none; white-space: nowrap; letter-spacing: -.5px; }
+.ct-name { flex: 1; min-width: 0; font-weight: 600; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-name:hover { text-decoration: underline; }
+.ct-loose { border-color: color-mix(in srgb, var(--warn-c, #F08A24) 40%, var(--line)); }
+
+/* دعوة تفعيل الإشعارات أعلى الصفحة */
+.push-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 16px 0; padding: 10px 14px; border-radius: 14px;
+  background: var(--act-soft, #E4F1FC); border: 1px solid color-mix(in srgb, var(--sky) 35%, var(--line)); }
+.push-banner .pb-ic { font-size: 1.4rem; }
+.push-banner .pb-txt { flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.push-banner small { color: var(--muted); font-size: var(--fs-2xs, 14px); }
+.stages-book .prog-head, .prog-head { grid-template-columns: minmax(0, 1fr); }
+.ph-bar { min-width: 0; }
+.stage-strip { grid-auto-columns: minmax(68px, 1fr); }
+@media (min-width: 761px) { .prog-head { grid-template-columns: auto minmax(0, 1fr); } .stages-book .prog-head { grid-template-columns: minmax(0, 1fr); } }

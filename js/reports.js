@@ -249,7 +249,7 @@
       if (sp.cur.s.crew_id === crew) mine.push({ p, c: sp.cur.c, s: sp.cur.s });
     });
     return h('section', { class: 'd2-reqs' }, h('div', { class: 'd2-plan-head' }, h('h2', null, `مراحل ${A.crewOf(crew)?.name || 'فرقتك'}`),
-      h('a', { href: '#/reports', class: 'link small' }, 'تقاريري')),
+      null),
       mine.length ? h('ul', { class: 'rq-list' }, mine.map(({ p, c, s }) => {
         const pend = pendingFor(p, c.key);
         return h('li', null, h('a', { href: '#/project/' + p.id, class: 'rq-row' },
@@ -341,5 +341,5 @@
     }
   };
 
-  window.Reports = { nowCardPart, stepBadge, stageHistory, homeBox, reviewDialog, pendingFor, canReport, shrink, photoEl, since, BUCKET };
+  window.Reports = { nowCardPart, stepBadge, stageHistory, homeBox, reviewDialog, pendingFor, lastFor, canReport, shrink, photoEl, since, BUCKET };
 })();

@@ -90,10 +90,12 @@
     const items = [];
     S.projects.forEach((p) => items.push({ kind: 'مشروع', title: p.client, sub: [p.customer_name, p.governorate, p.city, p.brand].filter(Boolean).join('، '),
       href: '#/project/' + p.id, hay: n([p.client, p.customer_name, p.governorate, p.city, p.site_address, p.brand].filter(Boolean).join(' ')), phone: digits(p.customer_phone) }));
-    S.crews.forEach((c) => items.push({ kind: c.kind === 'contractor' ? 'مقاول' : 'فرقة', title: c.name, sub: [c.leader, c.phone].filter(Boolean).join(' · '),
+    // الفني لا يرى صفحة الفرق، فلا تظهر له الفرق في البحث
+    if (A.isStaff()) S.crews.forEach((c) => items.push({ kind: c.kind === 'contractor' ? 'مقاول' : 'فرقة', title: c.name, sub: [c.leader, c.phone].filter(Boolean).join(' · '),
       href: '#/crews', hay: n([c.name, c.leader].filter(Boolean).join(' ')), phone: digits(c.phone) }));
     if (A.isStaff()) Object.entries(S.people || {}).forEach(([id, name]) => name && items.push({ kind: 'شخص', title: name, sub: 'الأداء', href: '#/techs/' + id, hay: n(name), phone: '' }));
-    PAGES.filter(([, , w]) => !w || (w === 'admin' ? A.isAdmin() : A.isStaff())).forEach(([k, l]) => items.push({ kind: 'صفحة', title: l, sub: '', href: '#/' + k, hay: n(l), phone: '' }));
+    const TECH = ['tasks', 'projects', 'calendar', 'techs', 'notifications'];
+    PAGES.filter(([k, , w]) => (A.isStaff() ? !w || (w === 'admin' ? A.isAdmin() : true) : TECH.includes(k))).forEach(([k, l]) => items.push({ kind: 'صفحة', title: l, sub: '', href: '#/' + k, hay: n(l), phone: '' }));
     return items;
   }
 
