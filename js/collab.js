@@ -90,8 +90,15 @@
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(publicKey) });
       const j = sub.toJSON();
-      const r = await S.sb.from('push_subscriptions').upsert({ endpoint: sub.endpoint, p256dh: j.keys?.p256dh || toB64(sub.getKey('p256dh')), auth: j.keys?.auth || toB64(sub.getKey('auth')),
-        device: navigator.userAgent.slice(0, 200) }, { onConflict: 'endpoint' });
+      // إضافة عادية (الخادم لا يسمح بالتحديث). إذا الجهاز مسجّل مسبقاً باسمي نحذفه ونعيد الإضافة بالمفاتيح الجديدة
+      const row = { endpoint: sub.endpoint, p256dh: j.keys?.p256dh || toB64(sub.getKey('p256dh')), auth: j.keys?.auth || toB64(sub.getKey('auth')),
+        device: navigator.userAgent.slice(0, 200) };
+      let r = await S.sb.from('push_subscriptions').insert(row);
+      if (r.error && r.error.code === '23505') {
+        await S.sb.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+        r = await S.sb.from('push_subscriptions').insert(row);
+        if (r.error && r.error.code === '23505') throw new Error('هذا الجهاز مسجّل للإشعارات باسم حساب آخر. اخرج من ذاك الحساب على هذا الجهاز ثم فعّلها من جديد');
+      }
       if (r.error) throw r.error;
       toast('تفعّلت الإشعارات على هذا الجهاز');
       testPush();
@@ -124,6 +131,14 @@
       box.classList.remove('is-hidden');
     }).catch(() => {});
     return box;
+  }
+  // عند الخروج: هذا الجهاز لا يستقبل بعدها إشعارات الحساب الذي خرج
+  async function forgetDevice() {
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (sub) { await S.sb.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe().catch(() => {}); }
+    } catch (e) { /* الخروج لا يتوقف على هذا */ }
   }
   async function disablePush() {
     const reg = await navigator.serviceWorker.getRegistration();
@@ -353,5 +368,5 @@
     } }]);
   }
 
-  window.Collab = { bell, loadNotes, thread, talkPanel, filesPanel, pushCard, pushBanner };
+  window.Collab = { bell, loadNotes, thread, talkPanel, filesPanel, pushCard, pushBanner, forgetDevice };
 })();

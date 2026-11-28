@@ -450,7 +450,7 @@
     return h('div', { class: 'auth' }, h('div', { class: 'auth-card' }, h('h1', null, 'الحساب غير مفعّل'),
       h('p', { class: 'muted' }, 'تواصل مع المدير.'), h('button', { class: 'btn ghost', type: 'button', onClick: signOut }, 'خروج')));
   }
-  async function signOut() { await state.sb.auth.signOut(); location.hash = ''; }
+  async function signOut() { if (window.Collab?.forgetDevice) await window.Collab.forgetDevice(); await state.sb.auth.signOut(); location.hash = ''; }
 
   // كل مستخدم يغيّر كلمة مروره بنفسه، فلا تبقى الكلمة التي أرسلها المدير معروفة لغيره
   function changePassword() {
