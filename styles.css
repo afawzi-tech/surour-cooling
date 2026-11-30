@@ -2047,6 +2047,163 @@ button.ss-seg:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px
   .xl.tracker .cell { height: 44px; }
 }
 
+/* ==========================================================
+   طبقة iOS (2026-11-30): خلفيات مجمّعة، زجاج شفاف، عناوين كبيرة، مفاتيح ونوافذ iOS.
+   بألوان سرور (كحلي/سماوي، والنحاسي لزر + فقط). آخر طبقة في الملف، فتغلب ما قبلها.
+   ========================================================== */
+:root {
+  --bg: #F2F2F7; --surface: #FFFFFF; --surface-2: #F2F2F7; --line: rgb(60 60 67 / 18%);
+  --ios-fill: rgb(118 118 128 / 12%); --ios-fill-2: rgb(118 118 128 / 20%); --seg-on: #FFFFFF;
+  --glass: rgb(249 249 249 / 80%); --glass-line: rgb(60 60 67 / 22%); --tint: #11689A; --ios-green: #34C759;
+  --ios-blur: saturate(180%) blur(22px);
+  --radius: 16px; --r-card: 18px; --shadow: none;
+  --ease-out: cubic-bezier(.32, .72, 0, 1); --dur-3: 420ms;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #050B12; --surface: #0F1D2B; --surface-2: #172A3D; --line: rgb(84 104 128 / 40%);
+    --ios-fill: rgb(118 128 140 / 24%); --ios-fill-2: rgb(118 128 140 / 36%); --seg-on: #3A5068;
+    --glass: rgb(12 24 36 / 76%); --glass-line: rgb(120 140 160 / 28%); --tint: #7CC8EC; }
+}
+:root[data-theme="dark"] { --bg: #050B12; --surface: #0F1D2B; --surface-2: #172A3D; --line: rgb(84 104 128 / 40%);
+  --ios-fill: rgb(118 128 140 / 24%); --ios-fill-2: rgb(118 128 140 / 36%); --seg-on: #3A5068;
+  --glass: rgb(12 24 36 / 76%); --glass-line: rgb(120 140 160 / 28%); --tint: #7CC8EC; }
+
+/* البطاقات: بلا حدود، زوايا كبيرة ناعمة، والفصل بلون الخلفية */
+.card, .fc { border-color: transparent; border-radius: var(--r-card); box-shadow: none; }
+.now-card { border-radius: var(--r-card); box-shadow: none; }
+.sheet { border-radius: var(--r-card); border-color: transparent; }
+hr, .cc-techs { border-color: var(--line); }
+
+/* الأزرار: ثانوي بتعبئة رمادية ونص بلون الهوية، والضغط يخفّت الزر (كما في iOS) */
+.btn { border: 0; border-radius: 12px; background: var(--ios-fill); color: var(--tint); font-weight: 600; }
+.btn:hover { background: var(--ios-fill-2); }
+.btn:active:not(:disabled), .mbar > a:active { transform: none; opacity: .55; }
+.btn.primary, .btn.danger, .btn.accent, .btn.wa { border: 0; }
+.btn.primary:hover { filter: none; opacity: .92; }
+.btn.ghost { background: transparent; color: var(--tint); }
+.btn.ghost:hover { background: var(--ios-fill); }
+.btn.big { border-radius: 14px; }
+
+/* الحقول: تعبئة رمادية بلا إطار، وتركيز بحلقة بلون الهوية */
+input:not([type="checkbox"]):not([type="radio"]), select, textarea { background: var(--ios-fill); border: 0; border-radius: 10px; min-height: 44px; }
+input:not([type="checkbox"]):not([type="radio"]):focus, select:focus, textarea:focus { background: var(--ios-fill); box-shadow: 0 0 0 2px var(--tint); }
+input.invalid, select.invalid { box-shadow: 0 0 0 2px var(--danger); }
+::placeholder { color: var(--muted); opacity: .75; }
+
+/* مفتاح iOS للتفعيل */
+input.ios-sw, .check input.ios-sw { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 51px; height: 31px; min-height: 0; padding: 0; border: 0;
+  border-radius: 99px; background: rgb(120 120 128 / 32%); cursor: pointer; transition: background-color var(--dur-2) var(--ease-std); }
+input.ios-sw::after { content: ''; position: absolute; top: 2px; inset-inline-start: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 15%), 0 1px 1px rgb(0 0 0 / 16%); transition: inset-inline-start var(--dur-3) var(--ease-out); }
+input.ios-sw:checked { background: var(--ios-green); }
+input.ios-sw:checked::after { inset-inline-start: 22px; }
+input.ios-sw:disabled { opacity: .5; cursor: not-allowed; }
+input.ios-sw:focus-visible { outline: 3px solid var(--tint); outline-offset: 2px; }
+
+/* التبويبات المقسّمة (Segmented Control) */
+.seg-tabs { gap: 0; padding: 2px; border-radius: 10px; background: var(--ios-fill); }
+.seg-tabs a, .seg-tabs button { border-radius: 8px; font-weight: 500; }
+.seg-tabs a.on { background: var(--seg-on); font-weight: 600; box-shadow: 0 3px 8px rgb(0 0 0 / 12%), 0 3px 1px rgb(0 0 0 / 4%); }
+.chip, .tag { border-radius: 8px; }
+
+/* النوافذ: ورقة iOS بمقبض، وخلفية معتمة خفيفة */
+.dialog { border-radius: 20px; box-shadow: 0 24px 60px rgb(0 0 0 / 28%); }
+.dialog::backdrop { background: rgb(0 0 0 / 40%); }
+.dialog-body { padding: 20px; }
+.dialog h2, .dialog h3 { font-weight: 700; }
+
+/* التنبيهات: كبسولة زجاجية */
+.toast { background: var(--glass); color: var(--text); -webkit-backdrop-filter: var(--ios-blur); backdrop-filter: var(--ios-blur);
+  border: .5px solid var(--glass-line); border-radius: 18px; box-shadow: 0 10px 34px rgb(0 0 0 / 18%); }
+.toast.error { background: var(--danger); color: #fff; border-color: transparent; }
+@keyframes toast-drop { from { opacity: 0; transform: translateY(-18px) scale(.96); } }
+
+/* القائمة الجانبية على الكمبيوتر: عنصر مفتوح بزوايا ناعمة */
+.side-nav a { border-radius: 10px; }
+.side-search { border: 0; background: var(--ios-fill); border-radius: 10px; }
+
+@media (max-width: 760px) {
+  /* الشريط العلوي والسفلي: زجاج شفاف وخط رفيع بدل الشريط الملوّن */
+  .mtop { background: var(--glass); -webkit-backdrop-filter: var(--ios-blur); backdrop-filter: var(--ios-blur); box-shadow: 0 .5px 0 var(--glass-line); }
+  .mbar, .bottom-nav { background: var(--glass); -webkit-backdrop-filter: var(--ios-blur); backdrop-filter: var(--ios-blur); box-shadow: 0 -.5px 0 var(--glass-line); }
+  .mbar > a.on, .mb-more > summary.on, .bottom-nav a.on { color: var(--tint); font-weight: 600; }
+  .mbar > a.on::before, .bottom-nav a.on::before { display: none; }
+  .mbar > a, .mb-more > summary, .bottom-nav a { font-weight: 500; }
+  .mbar-plus { width: 50px; height: 50px; margin-top: -12px; border-radius: 50%; box-shadow: 0 6px 16px rgb(180 83 31 / 32%); }
+
+  /* العنوان الكبير */
+  .book-head h1 { font-size: 2.125rem; font-weight: 700; line-height: 1.25; letter-spacing: 0; margin-top: 2px; }
+  .book-head { margin-bottom: 14px; }
+
+  /* النافذة تطلع كورقة من الأسفل بمقبض iOS */
+  .dialog[open] { border-radius: 20px 20px 0 0; }
+  .dialog[open]::before { width: 36px; height: 5px; background: rgb(60 60 67 / 30%); }
+  .dialog[open]::backdrop { background: rgb(0 0 0 / 40%); }
+
+  /* التنبيهات من الأعلى مثل إشعارات النظام */
+  .toasts { bottom: auto; top: calc(env(safe-area-inset-top) + 8px); }
+  .toast { animation-name: toast-drop; }
+  .toast.out { transform: translateY(-14px); }
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dialog[open]::before { background: rgb(235 235 245 / 30%); } }
+:root[data-theme="dark"] .dialog[open]::before { background: rgb(235 235 245 / 30%); }
+@media (prefers-reduced-motion: reduce) { input.ios-sw, input.ios-sw::after { transition: none; } }
+/* باقي أنواع البطاقات: نفس أسلوب iOS (بلا إطار) */
+.panel, .vcard, .tcard, .client-card, .crew-card, .rq-card, .tk-card, .pl-row, .dc, .phead, .stages-book .steps-wrap, .golist, .cred, .nt-push, .xl-wrap, .pl-table-wrap {
+  border-color: transparent; border-radius: var(--r-card); box-shadow: none; }
+.mb-sheet, .more-list, .dt-menu { border-color: var(--glass-line); border-radius: 16px; }
+.dt-search, .dt-btn { border-color: transparent; background: var(--ios-fill); }
+
+/* ---------- صقل ثانٍ: ترتيب وتوحيد (2026-11-30) ---------- */
+:root { --tint-soft: rgb(17 104 154 / 12%); --chev: #8A8A8E; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --tint-soft: rgb(124 200 236 / 16%); } }
+:root[data-theme="dark"] { --tint-soft: rgb(124 200 236 / 16%); }
+
+/* القوائم المنسدلة بسهم iOS صغير */
+select { -webkit-appearance: none; appearance: none; padding-inline-end: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%238A8A8E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: left 14px center; }
+/* خانة الاختيار: دائرة iOS */
+.check input[type="checkbox"]:not(.ios-sw), input[type="checkbox"].ck { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 24px; height: 24px; margin: 0;
+  border: 1.5px solid var(--chev); border-radius: 50%; background: transparent; cursor: pointer; transition: background-color var(--dur-1), border-color var(--dur-1); }
+.check input[type="checkbox"]:not(.ios-sw):checked { background: var(--tint); border-color: var(--tint); }
+.check input[type="checkbox"]:not(.ios-sw):checked::after { content: ''; position: absolute; top: 4px; inset-inline-start: 8px; width: 5px; height: 10px; border: solid var(--surface); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.check input[type="checkbox"]:not(.ios-sw):focus-visible { outline: 3px solid var(--tint); outline-offset: 2px; }
+
+/* عناوين الأقسام بلا زخرفة، والبطاقات الرقمية هادئة */
+.sec-t::before { content: none; }
+.kpi { border-color: transparent; box-shadow: none; }
+.kpi:hover { transform: none; box-shadow: none; filter: brightness(.98); }
+.kpi:active { opacity: .7; }
+.pl-table .c-due, .pl-table .c-pct { white-space: nowrap; }
+.main > p.muted { font-size: var(--fs-md); line-height: 1.6; margin: 0 0 14px; }
+
+/* القائمة الجانبية: العنصر المفتوح بتعبئة هادئة بدل الكتلة الكحلية */
+.side-nav a.on { background: var(--tint-soft); color: var(--tint); font-weight: 600; box-shadow: none; }
+.side-nav a.on svg, .side-nav a.on .ico { color: var(--tint); }
+.side-nav a { font-weight: 500; }
+
+@media (max-width: 760px) {
+  .app-side .main { padding: 8px 16px 96px; }
+  /* رأس الصفحة: أزرار الإجراء صغيرة بشكل كبسولة */
+  .book-head .btn, .book-head .btn.sm { min-height: 36px; padding: 4px 14px; border-radius: 99px; font-size: var(--fs-md); }
+  .book-head { gap: 8px 10px; }
+  /* التصفية أفقية قابلة للتمرير بدل الأعمدة الطويلة */
+  .tk-filters { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 2px 16px 6px; scrollbar-width: none; }
+  .tk-filters::-webkit-scrollbar { display: none; }
+  .tk-filters > * { flex: none; }
+  .tk-filters select { width: auto; max-width: none; min-height: 40px; border-radius: 99px; padding-inline-start: 16px; }
+  /* سهم الانتقال في صفوف القوائم */
+  .pl-row, .tk-card { position: relative; padding-inline-end: 36px; }
+  .pl-row::after, .tk-card::after { content: ''; position: absolute; top: 50%; inset-inline-end: 14px; width: 9px; height: 9px; margin-top: -5px;
+    border: solid var(--chev); border-width: 0 0 2px 2px; transform: rotate(45deg); opacity: .7; }
+  .pl-row .c-pct { margin-inline-end: 0; }
+  /* المستخدمون: صف المفتاح أفقي */
+  .u-row td:has(.ios-sw) { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+  .u-row input.ios-sw[type="checkbox"] { width: 51px; height: 31px; }
+  .u-row { border-bottom: .5px solid var(--glass-line); }
+}
+@media (min-width: 761px) { .u-row input.ios-sw[type="checkbox"] { width: 51px; height: 31px; } }
 /* شارة طابور الإرسال بلا إنترنت */
 .ob-pill { position: fixed; inset-inline: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 60; margin-inline: auto; width: fit-content; max-width: calc(100% - 24px);
   padding: 10px 16px; min-height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text);

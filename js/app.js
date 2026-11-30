@@ -1343,7 +1343,7 @@
   // حساب الفني (للمدير): الاسم والتفعيل والدور. اسم المنفّذ وتفعيله يتبعان الحساب على الخادم
   function techDialog(u) {
     const name = h('input', { maxlength: 120, value: u.full_name || '' });
-    const act = h('input', { type: 'checkbox', checked: u.active });
+    const act = h('input', { type: 'checkbox', class: 'ios-sw', checked: u.active });
     const roleSel = h('select', null, Object.entries(ROLES).map(([v, l]) => h('option', { value: v, selected: v === u.role }, l)));
     modal('حساب الفني', h('div', { class: 'form-grid' },
       field('الاسم', name, { wide: true }),
@@ -1376,7 +1376,7 @@
         const el = { name: h('input', { maxlength: 80, value: c.name || '', placeholder: 'مثال: شركة النور للمقاولات' }),
           leader: h('input', { maxlength: 80, value: c.leader || '' }),
           phone: h('input', { type: 'tel', maxlength: 30, dir: 'ltr', inputmode: 'tel', value: c.phone || '' }),
-          active: h('input', { type: 'checkbox', checked: c.active !== false }) };
+          active: h('input', { type: 'checkbox', class: 'ios-sw', checked: c.active !== false }) };
         const govs = GOVS.map(([g]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: g, checked: (c.governorates || []).includes(g) }), ' ' + g));
         modal(tech ? c.name : c.id ? 'تعديل المقاول' : 'مقاول جديد', h('div', { class: 'form-grid' },
           tech ? h('p', { class: 'muted small wide' }, 'اسم الفني وتفعيله من حسابه' + (isAdmin() ? ' (زر "الحساب").' : '.'))
@@ -1530,7 +1530,7 @@
               h('td', { class: 'u-name' }, h('span', { class: 'cd-face u-av', 'aria-hidden': 'true' }, initials(u.full_name)), h('input', { value: u.full_name, maxlength: 120, 'aria-label': 'الاسم', onChange: (e) => save(u, { full_name: e.target.value.trim() }) })),
               h('td', { 'data-l': 'الدور' }, h('select', { disabled: me, 'aria-label': 'الدور', onChange: (e) => save(u, { role: e.target.value }) },
                 Object.entries(ROLES).map(([v, l]) => h('option', { value: v, selected: u.role === v }, l)))),
-              h('td', { 'data-l': 'مفعّل' }, h('input', { type: 'checkbox', checked: u.active, disabled: me, 'aria-label': 'مفعّل', onChange: (e) => save(u, { active: e.target.checked }) })),
+              h('td', { 'data-l': 'مفعّل' }, h('input', { type: 'checkbox', class: 'ios-sw', checked: u.active, disabled: me, 'aria-label': 'مفعّل', onChange: (e) => save(u, { active: e.target.checked }) })),
               h('td', { 'data-l': 'أُضيف' }, h('span', { dir: 'ltr' }, date(u.created_at))));
           }))))),
         h('section', { class: 'card' }, h('h2', null, 'الصلاحيات'), h('div', { class: 'table-wrap' }, h('table', { class: 'table compact' },
