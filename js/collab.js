@@ -295,7 +295,7 @@
   function uploadDialog(p, done) {
     const file = h('input', { type: 'file', accept: Object.keys(ACCEPT).join(','), multiple: true });
     const kind = h('select', null, FKIND.map(([k, l]) => h('option', { value: k }, l)));
-    const staffOnly = h('input', { type: 'checkbox' });
+    const staffOnly = h('input', { type: 'checkbox', class: 'ios-sw' });
     A.modal('رفع ملفات', h('div', { class: 'stack sm' },
       A.field('الملفات (PDF، صور، Excel، Word حتى 20 ميغا)', file), A.field('النوع', kind),
       h('label', { class: 'check' }, staffOnly, ' للإدارة فقط (لا يراه الفني)')),
@@ -350,7 +350,7 @@
   function editFile(f, done) {
     const name = h('input', { maxlength: 200, value: f.name, dir: 'auto' });
     const kind = h('select', null, FKIND.map(([k, l]) => h('option', { value: k, selected: k === f.kind }, l)));
-    const so = h('input', { type: 'checkbox', checked: f.staff_only });
+    const so = h('input', { type: 'checkbox', class: 'ios-sw', checked: f.staff_only });
     A.modal('تعديل الملف', h('div', { class: 'stack sm' }, A.field('الاسم', name), A.field('النوع', kind),
       h('label', { class: 'check' }, so, ' للإدارة فقط (لا يراه الفني)')),
     [{ label: 'حذف', cls: 'danger', run: async () => {
