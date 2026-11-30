@@ -513,7 +513,7 @@ create policy stages_delete on public.project_stages for delete to authenticated
 alter table public.projects add column if not exists customer_name  text check (char_length(customer_name) <= 200);
 alter table public.projects add column if not exists customer_phone text check (customer_phone ~ '^[0-9+ ()-]{4,30}$');
 alter table public.projects add column if not exists site_address   text check (char_length(site_address) <= 300);
-alter table public.projects add column if not exists map_url        text check (char_length(map_url) <= 500 and map_url ~ '^https://[^\s<>"]+$');
+alter table public.projects add column if not exists map_url        text check (char_length(map_url) <= 500 and map_url ~* '^https://[^\s<>"]+$');
 alter table public.projects add column if not exists start_date     date;
 alter table public.projects add column if not exists due_date       date;
 do $$ begin
@@ -796,6 +796,24 @@ begin
     new.pressure_by := old.pressure_by; new.pressure_at := old.pressure_at;
     new.vacuum_by := old.vacuum_by;     new.vacuum_at := old.vacuum_at;
     new.charge_by := old.charge_by;     new.charge_at := old.charge_at;
+    -- الفني لا يعدّل قسماً سجّله فني آخر (ما سجّله المدير أو المشرف يكمله الفني)
+    if not public.is_staff() then
+      if old.pressure_by is distinct from me and exists (select 1 from public.profiles where id = old.pressure_by and role = 'technician')
+         and (new.pressure_date, new.test_pressure, new.hold_hours, new.start_mpa, new.end_mpa)
+             is distinct from (old.pressure_date, old.test_pressure, old.hold_hours, old.start_mpa, old.end_mpa) then
+        raise exception 'قراءة الضغط سجّلها فني آخر، التعديل للمدير أو المشرف';
+      end if;
+      if old.vacuum_by is distinct from me and exists (select 1 from public.profiles where id = old.vacuum_by and role = 'technician')
+         and (new.vacuum_date, new.vacuum_microns, new.vacuum_hold_min, new.vacuum_rise)
+             is distinct from (old.vacuum_date, old.vacuum_microns, old.vacuum_hold_min, old.vacuum_rise) then
+        raise exception 'قراءة الفاكيوم سجّلها فني آخر، التعديل للمدير أو المشرف';
+      end if;
+      if old.charge_by is distinct from me and exists (select 1 from public.profiles where id = old.charge_by and role = 'technician')
+         and (new.charge_calc_kg, new.charge_actual_kg, new.cylinder_no)
+             is distinct from (old.charge_calc_kg, old.charge_actual_kg, old.cylinder_no) then
+        raise exception 'قراءة الشحن سجّلها فني آخر، التعديل للمدير أو المشرف';
+      end if;
+    end if;
     if (new.pressure_date, new.test_pressure, new.hold_hours, new.start_mpa, new.end_mpa)
        is distinct from (old.pressure_date, old.test_pressure, old.hold_hours, old.start_mpa, old.end_mpa) then
       new.pressure_by := me; new.pressure_at := now();
@@ -922,7 +940,7 @@ returns bigint language plpgsql security definer set search_path = public as $$
 declare t text; r jsonb; d jsonb := '{}'; c jsonb := '{}'; new_id bigint;
 begin
   for t in select k.relname from pg_class k join pg_namespace n on n.oid = k.relnamespace
-           where n.nspname = 'public' and k.relkind = 'r' and k.relname <> 'backups' order by 1 loop
+           where n.nspname = 'public' and k.relkind = 'r' and k.relname not in ('backups', 'app_secrets') order by 1 loop
     execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x', t) into r;
     d := d || jsonb_build_object(t, r);
     c := c || jsonb_build_object(t, jsonb_array_length(r));
@@ -995,7 +1013,7 @@ create trigger materials_created_by before insert on public.materials for each r
 -- رابط الموقع: خرائط Google وWaze وApple فقط (لا صفحات تصيّد تُفتح للفنيين)
 alter table public.projects drop constraint if exists projects_map_url_check;
 alter table public.projects add constraint projects_map_url_check check (map_url is null or (char_length(map_url) <= 500 and
-  map_url ~ '^https://((www\.)?google\.[a-z.]{2,8}/maps|maps\.google\.[a-z.]{2,8}|maps\.app\.goo\.gl|goo\.gl/maps|(www\.|ul\.)?waze\.com|maps\.apple\.com)([/?#][^[:space:]<>"]*)?$'));
+  map_url ~* '^https://((www\.)?google\.(com|[a-z]{2})(\.[a-z]{2})?/maps|maps\.google\.(com|[a-z]{2})(\.[a-z]{2})?|maps\.app\.goo\.gl|goo\.gl/maps|(www\.|ul\.)?waze\.com|maps\.apple\.com)([/?#][^[:space:]<>"]*)?$'));
 
 -- لا يبقى النظام بلا مدير: لا تعطيل ولا تخفيض لآخر مدير مفعّل
 create or replace function public.protect_last_admin()

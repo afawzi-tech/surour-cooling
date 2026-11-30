@@ -143,3 +143,10 @@ test('عدد الوحدات بصيغة عربية صحيحة', () => {
   assert.equal(C.unitCount(house, 250), '250 بيتاً');
   assert.equal(C.unitCount(C.unitWords(villa), 3), '3 فلل');
 });
+
+test('MAP_URL: نطاقات Google الحقيقية فقط', () => {
+  for (const u of ['https://www.google.com/maps/place/x', 'https://google.co.uk/maps', 'https://maps.google.com/?q=1', 'https://maps.app.goo.gl/abc', 'https://waze.com/ul?ll=1,2'])
+    assert.ok(C.MAP_URL.test(u), u);
+  for (const u of ['https://google.evil.xyz/maps', 'https://maps.google.evil/x', 'https://google.co.uk.x/maps', 'https://maps.app.goo.gl.evil.com/x', 'http://google.com/maps'])
+    assert.ok(!C.MAP_URL.test(u), u);
+});

@@ -128,7 +128,7 @@
   // التاريخ المحلي للجهاز (بغداد UTC+3)، لا UTC، حتى لا يصير "اليوم" أمس بعد منتصف الليل
   const todayStr = () => new Date().toLocaleDateString('en-CA');
   // روابط الخرائط المسموحة فقط (نفس شرط الخادم في schema.sql)
-  const MAP_URL = /^https:\/\/((www\.)?google\.[a-z.]{2,8}\/maps|maps\.google\.[a-z.]{2,8}|maps\.app\.goo\.gl|goo\.gl\/maps|(www\.|ul\.)?waze\.com|maps\.apple\.com)([/?#][^\s<>"]*)?$/i;
+  const MAP_URL = /^https:\/\/((www\.)?google\.(com|[a-z]{2})(\.[a-z]{2})?\/maps|maps\.google\.(com|[a-z]{2})(\.[a-z]{2})?|maps\.app\.goo\.gl|goo\.gl\/maps|(www\.|ul\.)?waze\.com|maps\.apple\.com)([/?#][^\s<>"]*)?$/i;
   const dayDiff = (a, b) => Math.round((new Date(a) - new Date(b)) / 86400000);
   function schedule(p, pct, status, today) {
     const t = today || todayStr();
