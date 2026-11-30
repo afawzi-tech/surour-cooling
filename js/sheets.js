@@ -688,8 +688,9 @@
   }
 
   async function saveResult(u, c, v) {
-    const res = await S.sb.from('unit_checks').update({ result: v }).eq('unit_id', u.id).eq('checkpoint', c.key).select('result').maybeSingle();
-    if (res.error || !res.data) { A.fail(res.error || 'permission denied'); return false; }
+    const res = await window.Outbox.submit({ kind: 'unit_check', id: `uc:${u.id}:${c.key}`, payload: { unit_id: u.id, checkpoint: c.key, result: v, prev: u.results?.[c.key] || 'pending' } });
+    if (res.err) { A.fail(res.err); return false; }
+    if (res.queued) toast('لا يوجد اتصال: حُفظت النتيجة على الجهاز وستُرسل تلقائياً');
     u.results = { ...u.results, [c.key]: v };
     return true;
   }

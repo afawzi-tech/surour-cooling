@@ -2204,3 +2204,9 @@ select { -webkit-appearance: none; appearance: none; padding-inline-end: 36px;
   .u-row { border-bottom: .5px solid var(--glass-line); }
 }
 @media (min-width: 761px) { .u-row input.ios-sw[type="checkbox"] { width: 51px; height: 31px; } }
+/* شارة طابور الإرسال بلا إنترنت */
+.ob-pill { position: fixed; inset-inline: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 60; margin-inline: auto; width: fit-content; max-width: calc(100% - 24px);
+  padding: 10px 16px; min-height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgb(0 0 0 / .18); cursor: pointer; }
+.ob-pill.off { background: var(--navy, #143656); color: #fff; border-color: transparent; }
+@media (min-width: 761px) { .ob-pill { bottom: 18px; inset-inline-start: 18px; inset-inline-end: auto; margin-inline: 0; } }
