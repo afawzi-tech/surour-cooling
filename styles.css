@@ -2153,3 +2153,54 @@ input.ios-sw:focus-visible { outline: 3px solid var(--tint); outline-offset: 2px
   border-color: transparent; border-radius: var(--r-card); box-shadow: none; }
 .mb-sheet, .more-list, .dt-menu { border-color: var(--glass-line); border-radius: 16px; }
 .dt-search, .dt-btn { border-color: transparent; background: var(--ios-fill); }
+
+/* ---------- صقل ثانٍ: ترتيب وتوحيد (2026-11-30) ---------- */
+:root { --tint-soft: rgb(17 104 154 / 12%); --chev: #8A8A8E; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --tint-soft: rgb(124 200 236 / 16%); } }
+:root[data-theme="dark"] { --tint-soft: rgb(124 200 236 / 16%); }
+
+/* القوائم المنسدلة بسهم iOS صغير */
+select { -webkit-appearance: none; appearance: none; padding-inline-end: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%238A8A8E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: left 14px center; }
+/* خانة الاختيار: دائرة iOS */
+.check input[type="checkbox"]:not(.ios-sw), input[type="checkbox"].ck { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 24px; height: 24px; margin: 0;
+  border: 1.5px solid var(--chev); border-radius: 50%; background: transparent; cursor: pointer; transition: background-color var(--dur-1), border-color var(--dur-1); }
+.check input[type="checkbox"]:not(.ios-sw):checked { background: var(--tint); border-color: var(--tint); }
+.check input[type="checkbox"]:not(.ios-sw):checked::after { content: ''; position: absolute; top: 4px; inset-inline-start: 8px; width: 5px; height: 10px; border: solid var(--surface); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.check input[type="checkbox"]:not(.ios-sw):focus-visible { outline: 3px solid var(--tint); outline-offset: 2px; }
+
+/* عناوين الأقسام بلا زخرفة، والبطاقات الرقمية هادئة */
+.sec-t::before { content: none; }
+.kpi { border-color: transparent; box-shadow: none; }
+.kpi:hover { transform: none; box-shadow: none; filter: brightness(.98); }
+.kpi:active { opacity: .7; }
+.pl-table .c-due, .pl-table .c-pct { white-space: nowrap; }
+.main > p.muted { font-size: var(--fs-md); line-height: 1.6; margin: 0 0 14px; }
+
+/* القائمة الجانبية: العنصر المفتوح بتعبئة هادئة بدل الكتلة الكحلية */
+.side-nav a.on { background: var(--tint-soft); color: var(--tint); font-weight: 600; box-shadow: none; }
+.side-nav a.on svg, .side-nav a.on .ico { color: var(--tint); }
+.side-nav a { font-weight: 500; }
+
+@media (max-width: 760px) {
+  .app-side .main { padding: 8px 16px 96px; }
+  /* رأس الصفحة: أزرار الإجراء صغيرة بشكل كبسولة */
+  .book-head .btn, .book-head .btn.sm { min-height: 36px; padding: 4px 14px; border-radius: 99px; font-size: var(--fs-md); }
+  .book-head { gap: 8px 10px; }
+  /* التصفية أفقية قابلة للتمرير بدل الأعمدة الطويلة */
+  .tk-filters { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 2px 16px 6px; scrollbar-width: none; }
+  .tk-filters::-webkit-scrollbar { display: none; }
+  .tk-filters > * { flex: none; }
+  .tk-filters select { width: auto; max-width: none; min-height: 40px; border-radius: 99px; padding-inline-start: 16px; }
+  /* سهم الانتقال في صفوف القوائم */
+  .pl-row, .tk-card { position: relative; padding-inline-end: 36px; }
+  .pl-row::after, .tk-card::after { content: ''; position: absolute; top: 50%; inset-inline-end: 14px; width: 9px; height: 9px; margin-top: -5px;
+    border: solid var(--chev); border-width: 0 0 2px 2px; transform: rotate(45deg); opacity: .7; }
+  .pl-row .c-pct { margin-inline-end: 0; }
+  /* المستخدمون: صف المفتاح أفقي */
+  .u-row td:has(.ios-sw) { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+  .u-row input.ios-sw[type="checkbox"] { width: 51px; height: 31px; }
+  .u-row { border-bottom: .5px solid var(--glass-line); }
+}
+@media (min-width: 761px) { .u-row input.ios-sw[type="checkbox"] { width: 51px; height: 31px; } }
