@@ -241,19 +241,11 @@
       h('p', { class: 'muted' }, `${p?.client || ''}. يصل التقرير إلى المشرف، وتتحدّث المهمة بعد موافقته.`),
       pick, label, preview, A.field('ملاحظة', note)),
     [{ label: 'إرسال للمشرف', cls: 'primary', run: async () => {
-      let path = null;
-      if (blob) {
-        path = `${t.project_id}/${S.user.id}/${crypto.randomUUID()}.jpg`;
-        const up = await S.sb.storage.from(R().BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false });
-        if (up.error) { A.fail(up.error); return false; }
-      }
-      const r = await S.sb.from('task_requests').insert({ task_id: t.id, action, note: note.value.trim() || null, photo_path: path }).select().single();
-      if (r.error) {
-        if (path) await S.sb.storage.from(R().BUCKET).remove([path]);
-        A.fail(r.error); return false;
-      }
-      S.taskReqs.unshift(r.data);
-      toast('أُرسل التقرير للمشرف');
+      const path = blob ? `${t.project_id}/${S.user.id}/${window.Outbox.uuid()}.jpg` : null;
+      const res = await window.Outbox.submit({ kind: 'task_request', blob, payload: { id: window.Outbox.uuid(), task_id: t.id, action, note: note.value.trim() || null, photo_path: path } });
+      if (res.err) { A.fail(res.err); return false; }
+      if (res.queued) toast('لا يوجد اتصال: حُفظ التقرير على الجهاز وسيُرسل تلقائياً');
+      else { S.taskReqs.unshift(res.row); toast('أُرسل التقرير للمشرف'); }
       A.render();
     } }]);
   }
