@@ -89,6 +89,7 @@
 
   /* ---------- الفني: إرسال تقرير ---------- */
   function requestDialog(p, key, action) {
+    if (window.Outbox.queued(`sr:${p.id}:${key}`)) return toast('تقرير هذه المرحلة محفوظ على الجهاز وبانتظار الاتصال، سيُرسل تلقائياً', 'error');
     const c = cpOf(key);
     const needPhoto = action === 'done';
     let blob = null;
@@ -117,7 +118,7 @@
     [{ label: 'إرسال للمشرف', cls: 'primary', run: async () => {
       if (needPhoto && !blob) { toast('أرفق صورة للعمل المنجز', 'error'); return false; }
       const path = blob ? `${p.id}/${S.user.id}/${window.Outbox.uuid()}.jpg` : null;
-      const res = await window.Outbox.submit({ kind: 'stage_request', blob, payload: { id: window.Outbox.uuid(), project_id: p.id, checkpoint: key, action, note: note.value.trim() || null, photo_path: path } });
+      const res = await window.Outbox.submit({ kind: 'stage_request', key: `sr:${p.id}:${key}`, blob, payload: { id: window.Outbox.uuid(), project_id: p.id, checkpoint: key, action, note: note.value.trim() || null, photo_path: path } });
       if (res.err) { A.fail(res.err); return false; }
       if (res.queued) toast('لا يوجد اتصال: حُفظ التقرير على الجهاز وسيُرسل تلقائياً');
       else { S.requests.unshift(res.row); toast('أُرسل التقرير للمشرف'); }

@@ -220,6 +220,7 @@
 
   /* ---------- الفني: تقرير عن مهمة ---------- */
   function requestDialog(t, action) {
+    if (window.Outbox.queued(`tr:${t.id}`)) return toast('تقرير هذه المهمة محفوظ على الجهاز وبانتظار الاتصال، سيُرسل تلقائياً', 'error');
     const p = projOf(t.project_id);
     let blob = null;
     const preview = h('div', { class: 'rq-preview' });
@@ -242,7 +243,7 @@
       pick, label, preview, A.field('ملاحظة', note)),
     [{ label: 'إرسال للمشرف', cls: 'primary', run: async () => {
       const path = blob ? `${t.project_id}/${S.user.id}/${window.Outbox.uuid()}.jpg` : null;
-      const res = await window.Outbox.submit({ kind: 'task_request', blob, payload: { id: window.Outbox.uuid(), task_id: t.id, action, note: note.value.trim() || null, photo_path: path } });
+      const res = await window.Outbox.submit({ kind: 'task_request', key: `tr:${t.id}`, blob, payload: { id: window.Outbox.uuid(), task_id: t.id, action, note: note.value.trim() || null, photo_path: path } });
       if (res.err) { A.fail(res.err); return false; }
       if (res.queued) toast('لا يوجد اتصال: حُفظ التقرير على الجهاز وسيُرسل تلقائياً');
       else { S.taskReqs.unshift(res.row); toast('أُرسل التقرير للمشرف'); }

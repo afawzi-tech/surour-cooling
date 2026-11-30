@@ -77,7 +77,7 @@ const server = createServer(async (req, res) => {
 const base = `http://localhost:${server.address().port}/`;
 
 const patched = [];
-let down = false;   // يحاكي انقطاع الشبكة
+let down = false, serverErr = false;   // يحاكي انقطاع الشبكة
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 async function session(page, who) {
   const me = people.find((p) => p.id === ids[who]);
@@ -86,6 +86,7 @@ async function session(page, who) {
   const tok = { access_token: jwt, refresh_token: 'r', expires_in: 3600, expires_at: 4102444800, token_type: 'bearer', user };
   await page.route(`https://${REF}.supabase.co/**`, (route) => {
     if (down) return route.abort('failed');
+    if (serverErr) return route.fulfill({ status: 503, contentType: 'text/html', body: '<html>unavailable</html>' });
     const u = new URL(route.request().url());
     const json = (x) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(x) });
     if (u.pathname.startsWith('/auth/v1/')) return json(u.pathname.endsWith('/user') ? user : tok);
@@ -151,6 +152,16 @@ try {
     if ((await page.evaluate(() => window.Outbox.count())) !== 0) problems.push('الطابور: بقي عمل معلّق بعد رجوع الاتصال');
     if (patched.length !== 1) problems.push(`الطابور: عدد الإرسالات ${patched.length} بدل 1`);
     await page.waitForSelector('.ob-pill', { state: 'detached', timeout: 3000 }).catch(() => problems.push('الطابور: الشارة لم تختفِ'));
+    // خطأ خادم مؤقت (503) لا يحذف العمل المعلّق، وتعديلان متتاليان يبقيان prev الأصلي
+    down = true;
+    await page.evaluate((u) => window.Outbox.submit({ kind: 'unit_check', id: 'uc:' + u + ':site_ready', payload: { unit_id: u, checkpoint: 'site_ready', result: 'fail', prev: 'pending' } }), units[1].id);
+    await page.evaluate((u) => window.Outbox.submit({ kind: 'unit_check', id: 'uc:' + u + ':site_ready', payload: { unit_id: u, checkpoint: 'site_ready', result: 'pass', prev: 'fail' } }), units[1].id);
+    down = false; serverErr = true;
+    await page.evaluate(() => window.Outbox.flush(true));
+    if ((await page.evaluate(() => window.Outbox.count())) !== 1) problems.push('الطابور: خطأ 503 المؤقت حذف العمل المعلّق');
+    serverErr = false; patched.length = 0;
+    await page.evaluate(() => window.Outbox.flush(true));
+    if ((await page.evaluate(() => window.Outbox.count())) !== 0 || patched.length !== 1) problems.push('الطابور: لم يُرسل العمل المعلّق بعد زوال الخطأ');
     errs.forEach((e) => problems.push('الطابور: ' + e));
     await ctx.close();
   }
