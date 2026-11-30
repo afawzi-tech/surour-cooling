@@ -68,6 +68,20 @@ select pg_temp.login(:'S');
 update public.test_records set vacuum_microns = 400 where unit_id = '44444444-4444-4444-4444-444444444444';
 select pg_temp.ok((select pressure_by = :'T' and vacuum_by = :'S' from public.test_records where unit_id = '44444444-4444-4444-4444-444444444444'), 'تعديل الفاكيوم لا يغيّر صاحب قراءة الضغط');
 reset role;
+-- الفني لا يعدّل قسماً سجّله غيره، ويعدّل قسمه هو
+select pg_temp.login(:'T');
+-- فاكيوم سجّله المشرف: الفني يكمله
+update public.test_records set vacuum_microns = 410 where unit_id = '44444444-4444-4444-4444-444444444444';
+select pg_temp.ok((select vacuum_microns = 410 from public.test_records where unit_id = '44444444-4444-4444-4444-444444444444'), 'الفني يعدّل قسماً سجّله المشرف');
+reset role;
+set session_replication_role = replica;
+update public.test_records set vacuum_by = '00000000-0000-0000-0000-0000000000d4' where unit_id = '44444444-4444-4444-4444-444444444444';
+set session_replication_role = origin;
+select pg_temp.login(:'T');
+select pg_temp.expect_error($$update public.test_records set vacuum_microns = 100 where unit_id = '44444444-4444-4444-4444-444444444444'$$, 'الفني يعدّل فاكيوم سجّله فني آخر');
+update public.test_records set end_mpa = 4.13 where unit_id = '44444444-4444-4444-4444-444444444444';
+select pg_temp.ok((select pressure_by = :'T' and end_mpa = 4.13 from public.test_records where unit_id = '44444444-4444-4444-4444-444444444444'), 'الفني يعدّل قراءة الضغط التي سجّلها');
+reset role;
 
 -- ---- رابط الخريطة https فقط ----
 select pg_temp.expect_error($$update public.projects set map_url = 'javascript:alert(1)' where client = 'مشروع المراحل'$$, 'رابط خريطة غير آمن');

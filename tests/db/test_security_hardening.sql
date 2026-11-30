@@ -30,6 +30,9 @@ update public.projects set map_url = 'https://www.google.com/maps/place/x?y=1' w
 update public.projects set map_url = 'https://waze.com/ul?ll=33.3,44.4' where client = 'تزوير';
 select pg_temp.expect_error($$update public.projects set map_url = 'https://evil.example/phish' where client = 'تزوير'$$, 'رابط ليس خريطة');
 select pg_temp.expect_error($$update public.projects set map_url = 'https://maps.app.goo.gl.evil.com/x' where client = 'تزوير'$$, 'نطاق شبيه');
+select pg_temp.expect_error($$update public.projects set map_url = 'https://google.evil.xyz/maps' where client = 'تزوير'$$, 'google.evil.xyz');
+select pg_temp.expect_error($$update public.projects set map_url = 'https://maps.google.evil/x' where client = 'تزوير'$$, 'maps.google.evil');
+update public.projects set map_url = 'https://www.google.co.uk/maps/place/x' where client = 'تزوير';
 select pg_temp.expect_error($$update public.projects set map_url = 'javascript:alert(1)' where client = 'تزوير'$$, 'javascript');
 -- المرحلة لا تنتقل لمشروع آخر
 insert into public.projects (client) values ('مشروع ثان');
@@ -47,3 +50,7 @@ reset role;
 update public.profiles set role = 'technician' where role = 'admin' and id <> '00000000-0000-0000-0000-0000000000e1';
 select pg_temp.expect_error($$update public.profiles set active = false where id = '00000000-0000-0000-0000-0000000000e1'$$, 'تعطيل آخر مدير');
 select pg_temp.expect_error($$update public.profiles set role = 'supervisor' where id = '00000000-0000-0000-0000-0000000000e1'$$, 'تخفيض آخر مدير');
+
+-- النسخ الاحتياطي لا يحمل أسرار الإشعارات
+select public.make_backup('manual') as bid \gset
+select pg_temp.ok((select data from public.backups where id = :bid) is not null and not jsonb_exists((select data from public.backups where id = :bid) -> 'tables', 'app_secrets'), 'النسخة بلا app_secrets');

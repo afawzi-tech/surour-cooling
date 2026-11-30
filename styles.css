@@ -2040,3 +2040,9 @@ button.ss-seg:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px
 .ph-bar { min-width: 0; }
 .stage-strip { grid-auto-columns: minmax(68px, 1fr); }
 @media (min-width: 761px) { .prog-head { grid-template-columns: auto minmax(0, 1fr); } .stages-book .prog-head { grid-template-columns: minmax(0, 1fr); } }
+
+/* أهداف لمس 44px على الجوال (مراجعة 2026-11-30) */
+@media (max-width: 760px), (pointer: coarse) {
+  .btn, .btn.sm { min-height: 44px; }
+  .xl.tracker .cell { height: 44px; }
+}

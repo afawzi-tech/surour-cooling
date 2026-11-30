@@ -151,8 +151,8 @@
   async function startSession(user) {
     state.user = user;
     const { data, error } = await state.sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
-    if (error) return fail(error);
-    state.profile = data;
+    if (error) { state.profile = null; state._loadError = error; return render(); }
+    state.profile = data; state._loadError = null;
     if (data && data.active) {
       clear(root).appendChild(h('div', { class: 'loading' }, 'جارٍ التحميل…'));
       try { await loadBase(); state._loadError = null; } catch (e) { state._loadError = e; }
@@ -164,6 +164,7 @@
   function viewLoadError() {
     const retry = h('button', { type: 'button', class: 'btn primary big', onClick: async () => {
       retry.disabled = true; retry.textContent = 'جارٍ التحميل…';
+      if (!state.profile) return startSession(state.user);
       try { await loadBase(); state._loadError = null; } catch (e) { state._loadError = e; }
       render();
     } }, 'أعد المحاولة');
@@ -186,8 +187,8 @@
     clear(root);
     if (!state.sb) return renderSetupNeeded();
     if (!state.user) return root.appendChild(viewLogin());
-    if (!state.profile || !state.profile.active) return root.appendChild(viewInactive());
     if (state._loadError) return root.appendChild(viewLoadError());
+    if (!state.profile || !state.profile.active) return root.appendChild(viewInactive());
 
     const r = parseRoute();
     // مشروع واحد فقط؟ افتحه مباشرة مثل فتح ملف Excel
