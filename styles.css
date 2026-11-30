@@ -2046,3 +2046,10 @@ button.ss-seg:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px
   .btn, .btn.sm { min-height: 44px; }
   .xl.tracker .cell { height: 44px; }
 }
+
+/* شارة طابور الإرسال بلا إنترنت */
+.ob-pill { position: fixed; inset-inline: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 60; margin-inline: auto; width: fit-content; max-width: calc(100% - 24px);
+  padding: 10px 16px; min-height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgb(0 0 0 / .18); cursor: pointer; }
+.ob-pill.off { background: var(--navy, #143656); color: #fff; border-color: transparent; }
+@media (min-width: 761px) { .ob-pill { bottom: 18px; inset-inline-start: 18px; inset-inline-end: auto; margin-inline: 0; } }

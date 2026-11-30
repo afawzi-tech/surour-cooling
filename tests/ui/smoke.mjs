@@ -76,6 +76,8 @@ const server = createServer(async (req, res) => {
 }).listen(0);
 const base = `http://localhost:${server.address().port}/`;
 
+const patched = [];
+let down = false, serverErr = false;   // يحاكي انقطاع الشبكة
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 async function session(page, who) {
   const me = people.find((p) => p.id === ids[who]);
@@ -83,11 +85,14 @@ async function session(page, who) {
   const jwt = `${b64({ alg: 'HS256' })}.${b64({ sub: me.id, role: 'authenticated', exp: 4102444800 })}.x`;
   const tok = { access_token: jwt, refresh_token: 'r', expires_in: 3600, expires_at: 4102444800, token_type: 'bearer', user };
   await page.route(`https://${REF}.supabase.co/**`, (route) => {
+    if (down) return route.abort('failed');
+    if (serverErr) return route.fulfill({ status: 503, contentType: 'text/html', body: '<html>unavailable</html>' });
     const u = new URL(route.request().url());
     const json = (x) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(x) });
     if (u.pathname.startsWith('/auth/v1/')) return json(u.pathname.endsWith('/user') ? user : tok);
     if (u.pathname.startsWith('/storage/')) return route.fulfill({ status: 404, body: '{}' });
     const name = u.pathname.split('/').pop();
+    if (route.request().method() === 'PATCH' && name === 'unit_checks') { patched.push(route.request().postData()); return json((route.request().headers().accept || '').includes('vnd.pgrst.object') ? { result: 'pass' } : [{ result: 'pass' }]); }
     if (u.pathname.includes('/rpc/')) return json(RPC[name] ?? null);
     // تصفية بسيطة مثل PostgREST: ?عمود=eq.قيمة
     let rows = name === 'profiles' ? people : TABLES[name] ?? [];
@@ -126,7 +131,41 @@ try {
     }
     await page.close();
   }
+
+  // طابور الإرسال: بلا اتصال يُحفظ، وعند رجوع الاتصال يُرسل مرة واحدة ويختفي
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(String(e)));
+    await session(page, 'admin');
+    await page.goto(base + '#/home');
+    await page.waitForSelector('#root .side', { state: 'attached', timeout: 10000 });
+    down = true;
+    const r1 = await page.evaluate((u) => window.Outbox.submit({ kind: 'unit_check', id: 'uc:' + u + ':pressure_test', payload: { unit_id: u, checkpoint: 'pressure_test', result: 'pass' } }), units[1].id);
+    if (!r1.queued) problems.push('الطابور: النتيجة لم تُحفظ بلا اتصال ' + JSON.stringify(r1));
+    if ((await page.evaluate(() => window.Outbox.count())) !== 1) problems.push('الطابور: العدد المعلّق ليس 1');
+    await page.waitForSelector('.ob-pill', { timeout: 3000 }).catch(() => problems.push('الطابور: الشارة لم تظهر'));
+    down = false;
+    patched.length = 0;
+    await page.evaluate(() => window.Outbox.flush(true));
+    if ((await page.evaluate(() => window.Outbox.count())) !== 0) problems.push('الطابور: بقي عمل معلّق بعد رجوع الاتصال');
+    if (patched.length !== 1) problems.push(`الطابور: عدد الإرسالات ${patched.length} بدل 1`);
+    await page.waitForSelector('.ob-pill', { state: 'detached', timeout: 3000 }).catch(() => problems.push('الطابور: الشارة لم تختفِ'));
+    // خطأ خادم مؤقت (503) لا يحذف العمل المعلّق، وتعديلان متتاليان يبقيان prev الأصلي
+    down = true;
+    await page.evaluate((u) => window.Outbox.submit({ kind: 'unit_check', id: 'uc:' + u + ':site_ready', payload: { unit_id: u, checkpoint: 'site_ready', result: 'fail', prev: 'pending' } }), units[1].id);
+    await page.evaluate((u) => window.Outbox.submit({ kind: 'unit_check', id: 'uc:' + u + ':site_ready', payload: { unit_id: u, checkpoint: 'site_ready', result: 'pass', prev: 'fail' } }), units[1].id);
+    down = false; serverErr = true;
+    await page.evaluate(() => window.Outbox.flush(true));
+    if ((await page.evaluate(() => window.Outbox.count())) !== 1) problems.push('الطابور: خطأ 503 المؤقت حذف العمل المعلّق');
+    serverErr = false; patched.length = 0;
+    await page.evaluate(() => window.Outbox.flush(true));
+    if ((await page.evaluate(() => window.Outbox.count())) !== 0 || patched.length !== 1) problems.push('الطابور: لم يُرسل العمل المعلّق بعد زوال الخطأ');
+    errs.forEach((e) => problems.push('الطابور: ' + e));
+    await ctx.close();
+  }
 } finally { await browser.close(); server.close(); }
 
 if (problems.length) { console.error('مشاكل في الواجهة:\n- ' + problems.join('\n- ')); process.exit(1); }
-console.log(`الاختبار الدخاني نجح: ${ROUTES.length} صفحة × 3 (مدير على الكمبيوتر والهاتف، وفني على الهاتف)`);
+console.log(`الاختبار الدخاني نجح: ${ROUTES.length} صفحة × 3 (مدير على الكمبيوتر والهاتف، وفني على الهاتف) وطابور الإرسال بلا اتصال`);
