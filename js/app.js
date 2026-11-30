@@ -46,13 +46,17 @@
   function fail(e) { console.error(e); toast(errText(e), 'error'); }
 
   /* ---------- البيانات ---------- */
+  // الصفحة الأولى ثم دفعات من 3 صفحات بالتوازي (بدل صفحة صفحة) حتى تأتي صفحة ناقصة
   async function fetchAll(make) {
-    const out = [];
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await make(from, from + 999);
-      if (error) throw error;
-      out.push(...data);
-      if (data.length < 1000) return out;
+    const PAGE = 1000, BATCH = 3;
+    const first = await make(0, PAGE - 1);
+    if (first.error) throw first.error;
+    const out = [...first.data];
+    if (first.data.length < PAGE) return out;
+    for (let page = 1; ; page += BATCH) {
+      const res = await Promise.all(Array.from({ length: BATCH }, (_, i) => make((page + i) * PAGE, (page + i + 1) * PAGE - 1)));
+      for (const r of res) { if (r.error) throw r.error; out.push(...r.data); }
+      if (res[BATCH - 1].data.length < PAGE || res.some((r) => r.data.length < PAGE)) return out;
     }
   }
 
@@ -64,7 +68,8 @@
       fetchAll((a, b) => state.sb.from('project_stages').select('*').range(a, b)),
       state.sb.from('crews').select('*').order('name'),
       fetchAll((a, b) => state.sb.from('stage_requests').select('*').or(`status.eq.pending,requested_at.gte.${since}`).order('requested_at', { ascending: false }).range(a, b)),
-      state.sb.from('profiles').select('id, full_name')]);
+      state.sb.from('profiles').select('id, full_name'),
+      loadCrewUnits()]);
     if (projects.error) throw projects.error;
     if (cps.error) throw cps.error;
     state.projects = projects.data;
@@ -75,7 +80,6 @@
     state.people = people.error ? {} : Object.fromEntries(people.data.map((x) => [x.id, x.full_name]));
     state.stages = {};
     stages.forEach((x) => { (state.stages[x.project_id] ||= {})[x.checkpoint] = x; });
-    await loadCrewUnits();
   }
 
   // أداء المنفّذين في المجمّعات: سطر لكل (منفّذ، مجمّع) فيه عدد الوحدات والمكتملة والفاشلة والجارية
@@ -150,12 +154,14 @@
 
   async function startSession(user) {
     state.user = user;
+    // الحساب والبيانات معاً (بدل الانتظار بينهما)، وإن لم يكن الحساب مفعّلاً تُهمل البيانات
+    const base = loadBase().then(() => null, (e) => e);
     const { data, error } = await state.sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
     if (error) { state.profile = null; state._loadError = error; return render(); }
     state.profile = data; state._loadError = null;
     if (data && data.active) {
       clear(root).appendChild(h('div', { class: 'loading' }, 'جارٍ التحميل…'));
-      try { await loadBase(); state._loadError = null; } catch (e) { state._loadError = e; }
+      state._loadError = await base;
     }
     render();
   }
