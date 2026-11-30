@@ -61,17 +61,19 @@
   }
 
   async function loadBase() {
+    const uid = state.user?.id;
     const since = new Date(Date.now() - 30 * 86400000).toISOString();
     const [projects, cps, stages, crews, reqs, people] = await Promise.all([
       state.sb.from('projects').select('*').order('created_at'),
       state.sb.from('qc_checkpoints').select('*').order('position'),
-      fetchAll((a, b) => state.sb.from('project_stages').select('*').range(a, b)),
+      fetchAll((a, b) => state.sb.from('project_stages').select('*').order('project_id').order('checkpoint').range(a, b)),
       state.sb.from('crews').select('*').order('name'),
-      fetchAll((a, b) => state.sb.from('stage_requests').select('*').or(`status.eq.pending,requested_at.gte.${since}`).order('requested_at', { ascending: false }).range(a, b)),
+      fetchAll((a, b) => state.sb.from('stage_requests').select('*').or(`status.eq.pending,requested_at.gte.${since}`).order('requested_at', { ascending: false }).order('id').range(a, b)),
       state.sb.from('profiles').select('id, full_name'),
       loadCrewUnits()]);
     if (projects.error) throw projects.error;
     if (cps.error) throw cps.error;
+    if (state.user?.id !== uid) return;   // خرج المستخدم أو تبدّل أثناء التحميل: لا نكتب بياناته
     state.projects = projects.data;
     state.checkpoints = cps.data;
     if (crews.error) throw crews.error;
