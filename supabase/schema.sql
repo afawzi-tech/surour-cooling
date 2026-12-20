@@ -514,6 +514,7 @@ alter table public.projects add column if not exists customer_name  text check (
 alter table public.projects add column if not exists customer_phone text check (customer_phone ~ '^[0-9+ ()-]{4,30}$');
 alter table public.projects add column if not exists site_address   text check (char_length(site_address) <= 300);
 alter table public.projects add column if not exists map_url        text check (char_length(map_url) <= 500 and map_url ~* '^https://[^\s<>"]+$');
+alter table public.projects add column if not exists tonnage        numeric(8,1) check (tonnage is null or (tonnage >= 0 and tonnage <= 100000));  -- الطنّية الكلية (طن تبريد)
 alter table public.projects add column if not exists start_date     date;
 alter table public.projects add column if not exists due_date       date;
 do $$ begin
