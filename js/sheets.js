@@ -103,6 +103,7 @@
     const safeMap = p.map_url && A.MAP_URL.test(p.map_url) ? p.map_url : null;
     const items = [
       p.customer_name ? ['العميل', p.customer_name] : null,
+      p.tonnage != null ? ['الطنّية', h('span', null, h('span', { dir: 'ltr' }, String(p.tonnage)), ' طن')] : null,
       p.customer_phone ? ['الهاتف', h('a', { href: 'tel:' + p.customer_phone.replace(/[^0-9+]/g, ''), dir: 'ltr' }, p.customer_phone)] : null,
       p.site_address || safeMap ? ['الموقع', h('span', null, p.site_address || '', safeMap ? h('a', { href: safeMap, target: '_blank', rel: 'noopener noreferrer', class: 'map-link' }, 'فتح الخريطة ↗') : null)] : null,
       p.contract_date ? ['تاريخ العقد', h('span', { dir: 'ltr' }, p.contract_date)] : null,

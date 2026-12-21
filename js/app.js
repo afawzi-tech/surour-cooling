@@ -974,7 +974,7 @@
 
       // ---- المشاريع (الإنجاز بمعادلة حقيقية للمشاريع العادية)
       const pHead = ['المشروع', 'النوع', 'المحافظة', 'المدينة', 'الماركة', 'العميل', 'هاتف العميل', 'عنوان الموقع', 'رابط الخريطة', 'تاريخ العقد',
-        'البدء المخطط', 'التسليم', 'حالة المشروع', 'المرحلة الحالية', 'المنفّذ الحالي', 'مراحل مكتملة', 'مراحل تنطبق', 'الإنجاز', 'المتوقع حسب الوقت', 'الموعد', 'أيام (+ متبقية / − تأخير)', 'يحتاج انتباهاً'];
+        'البدء المخطط', 'التسليم', 'حالة المشروع', 'المرحلة الحالية', 'المنفّذ الحالي', 'مراحل مكتملة', 'مراحل تنطبق', 'الإنجاز', 'المتوقع حسب الوقت', 'الموعد', 'أيام (+ متبقية / − تأخير)', 'يحتاج انتباهاً', 'الطنّية (طن)'];
       const projRows = [pHead.map(H)];
       list.forEach((r, i) => {
         const p = r.p, row = i + 2;
@@ -990,7 +990,8 @@
           sc.expected != null ? { v: sc.expected, s: 'pct' } : '',
           !sc.has ? '' : r.status === 'done' ? 'مكتمل' : sc.late ? 'متأخر' : sc.behind ? 'متأخر عن الجدول' : 'حسب الجدول',
           sc.has && r.status !== 'done' ? { f: `IF(L${row}="","",L${row}-TODAY())`, v: sc.daysLeft } : '',
-          r.why.join('، ')
+          r.why.join('، '),
+          p.tonnage ?? ''
         ]);
       });
       const lastP = list.length + 1;
@@ -1032,7 +1033,7 @@
       const sheets = [
         { name: 'الملخص', rows: sumRows, opts: { rtl: true, widths: [44, 90] } },
         { name: 'المشاريع', rows: projRows, opts: { rtl: true, freezeRow: 1, freezeCol: 1, autoFilter: `A1:${X.colName(pHead.length - 1)}${lastP}`,
-          widths: [30, 14, 12, 14, 10, 24, 15, 30, 26, 12, 12, 12, 11, 24, 26, 10, 10, 10, 12, 16, 14, 40],
+          widths: [30, 14, 12, 14, 10, 24, 15, 30, 26, 12, 12, 12, 11, 24, 26, 10, 10, 10, 12, 16, 14, 40, 12],
           cf: [statusCF(`M2:M${lastP}`), { sqref: `T2:T${lastP}`, rules: [{ dxf: 1, formula: '"متأخر"' }, { dxf: 2, formula: '"متأخر عن الجدول"' }, { dxf: 0, formula: '"مكتمل"' }] }] } }
       ];
       if (plain.length) {
@@ -1250,6 +1251,7 @@
       label: h('select', null, Object.keys(UNIT_WORDS).map((k) => h('option', { value: k, selected: (p.unit_label || 'فيلا') === k }, k))),
       cust: h('input', { maxlength: 200, value: p.customer_name || '', placeholder: 'اسم العميل أو الجهة' }),
       phone: h('input', { type: 'tel', maxlength: 30, value: p.customer_phone || '', dir: 'ltr', inputmode: 'tel', placeholder: '07xx xxx xxxx' }),
+      tons: h('input', { maxlength: 10, value: p.tonnage ?? '', dir: 'ltr', inputmode: 'decimal', placeholder: 'مثال: 120' }),
       addr: h('input', { maxlength: 300, value: p.site_address || '', placeholder: 'الحي، الشارع، أقرب نقطة دالة' }),
       map: h('input', { type: 'url', maxlength: 500, value: p.map_url || '', dir: 'ltr', placeholder: 'https://maps.app.goo.gl/…' }),
       contract: h('input', { type: 'date', value: p.contract_date || '', dir: 'ltr' }),
@@ -1263,13 +1265,17 @@
     el.type.addEventListener('change', syncLabel); syncLabel();
     const grid = h('div', { class: 'form-grid' },
       field('اسم المشروع', el.name, { wide: true }), field('المحافظة', el.gov), field('المدينة', el.city),
-      field('الماركة', el.brand), field('نوع المشروع', el.type), labelF, dl,
+      field('الماركة', el.brand), field('الطنّية (طن تبريد)', el.tons, { hint: 'مجموع طنّية المنظومة في المشروع، يقبل كسراً مثل 7.5' }), field('نوع المشروع', el.type), labelF, dl,
       h('h3', { class: 'fg-title wide' }, 'العميل والموقع'),
       field('اسم العميل', el.cust), field('هاتف العميل', el.phone), field('عنوان الموقع', el.addr, { wide: true }),
       field('رابط الموقع على الخريطة', el.map, { wide: true, hint: 'افتح الموقع في خرائط Google، واضغط مشاركة، وانسخ الرابط' }),
       h('h3', { class: 'fg-title wide' }, 'العقد والمواعيد'),
       field('تاريخ العقد', el.contract), field('تاريخ البدء المخطط', el.start), field('تاريخ التسليم', el.due, { hint: 'يصير المشروع متأخراً إذا فات هذا التاريخ ولم يكتمل' }));
-    const values = () => ({ client: el.name.value.trim(), governorate: el.gov.value || null, city: el.city.value.trim() || null,
+    const tonsVal = () => {
+      const t = el.tons.value.trim().replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 0x6F0).replace(/[٫,]/g, '.');
+      return t === '' ? null : /^\d{1,6}(\.\d)?$/.test(t) ? Number(t) : NaN;
+    };
+    const values = () => ({ tonnage: tonsVal(), client: el.name.value.trim(), governorate: el.gov.value || null, city: el.city.value.trim() || null,
       brand: el.brand.value.trim() || null, project_type: el.type.value, unit_label: el.type.value === 'compound' ? el.label.value : (p.unit_label || 'وحدة'),
       customer_name: el.cust.value.trim() || null, customer_phone: el.phone.value.trim() || null, site_address: el.addr.value.trim() || null,
       map_url: el.map.value.trim() || null, contract_date: el.contract.value || p.contract_date || todayStr(), start_date: el.start.value || null, due_date: el.due.value || null });
@@ -1277,6 +1283,7 @@
     const invalid = () => {
       const v = values();
       if (!v.client) return 'اكتب اسم المشروع';
+      if (Number.isNaN(v.tonnage)) return 'الطنّية رقم موجب بكسر عشري واحد على الأكثر';
       if (v.customer_phone && !/^[0-9+ ()-]{4,30}$/.test(v.customer_phone)) return 'رقم الهاتف أرقام فقط';
       if (v.map_url && !MAP_URL.test(v.map_url)) return 'الصق رابط موقع من خرائط Google أو Waze (يبدأ بـ https://)';
       if (v.start_date && v.due_date && v.due_date < v.start_date) return 'تاريخ التسليم قبل تاريخ البدء';
