@@ -2210,3 +2210,10 @@ select { -webkit-appearance: none; appearance: none; padding-inline-end: 36px;
   font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgb(0 0 0 / .18); cursor: pointer; }
 .ob-pill.off { background: var(--navy, #143656); color: #fff; border-color: transparent; }
 @media (min-width: 761px) { .ob-pill { bottom: 18px; inset-inline-start: 18px; inset-inline-end: auto; margin-inline: 0; } }
+
+/* تبويبات عروض المشاريع الجاهزة */
+.pl-tabs { display: flex; gap: 8px; overflow-x: auto; padding-block: 2px; scrollbar-width: none; }
+.pl-tabs::-webkit-scrollbar { display: none; }
+.pl-tab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--line, rgb(0 0 0 / 12%)); background: var(--surface); color: var(--muted); font-family: var(--f-head); font-size: var(--fs-base); cursor: pointer; }
+.pl-tab b { font-weight: 600; font-variant-numeric: tabular-nums; opacity: .8; }
+.pl-tab.on { background: var(--navy, #143656); border-color: transparent; color: #fff; }
