@@ -839,7 +839,7 @@
         }));
       };
       const hit = (r) => {
-        if (F0.st && (F0.st === 'late' ? !r.late : F0.st === 'overdue' ? !r.sc?.late : F0.st === 'behind' ? !(r.sc?.behind && !r.sc?.late) : F0.st === 'attn' ? !r.why.length : r.status !== F0.st)) return false;
+        if (F0.st && (F0.st === 'late' ? !r.late : F0.st === 'overdue' ? !r.sc?.late : F0.st === 'behind' ? !(r.sc?.behind && !r.sc?.late) : F0.st === 'attn' ? !r.why.length : F0.st === 'month' ? !(r.status !== 'done' && String(r.p.due_date || '').slice(0, 7) === todayStr().slice(0, 7)) : r.status !== F0.st)) return false;
         if (F0.gov && (F0.gov === '-' ? r.p.governorate : r.p.governorate !== F0.gov)) return false;
         if (F0.brand && (r.p.brand || 'غير محددة') !== F0.brand) return false;
         if (F0.type && (r.compound ? 'compound' : r.p.project_type) !== F0.type) return false;
@@ -901,6 +901,15 @@
         const active = ['q', 'st', 'gov', 'brand', 'type', 'crew'].filter((k) => F0[k]).length;
         count.textContent = active ? `يظهر ${num(list.length)} من ${num(rows.length)}` : cntAr(rows.length, 'مشروع واحد', 'مشروعان', 'مشاريع', 'مشروعاً');
         clearBtn.hidden = !active;
+        drawTabs();
+      };
+      // تبويبات عروض جاهزة فوق الجدول (تختصر القوائم المنسدلة): تضبط حقل الحالة فقط
+      const TABS = [['', 'الكل'], ['in_progress', 'جارية'], ['late', 'متأخرة'], ['month', 'تسليم هذا الشهر']];
+      const tabsBar = h('div', { class: 'pl-tabs', role: 'group', 'aria-label': 'عروض جاهزة' });
+      const tabCount = (k) => rows.filter((r) => { const keep = F0.st; F0.st = k; const ok = hit(r); F0.st = keep; return ok; }).length;
+      const drawTabs = () => {
+        clear(tabsBar).append(...TABS.map(([k, l]) => h('button', { type: 'button', class: 'pl-tab' + (F0.st === k ? ' on' : ''), 'aria-pressed': String(F0.st === k),
+          onClick: () => { F0.st = k; if (stSel) stSel.value = k; stSel.className = k ? 'on' : ''; draw(); } }, l, h('b', null, num(tabCount(k))))));
       };
       const sel = (key, label, opts) => {
         const el = h('select', { 'aria-label': label, class: F0[key] ? 'on' : '', onChange: (e) => { F0[key] = e.target.value; el.className = F0[key] ? 'on' : ''; draw(); } },
@@ -910,12 +919,13 @@
       const search = h('input', { type: 'search', class: 'pl-search', value: F0.q, placeholder: 'ابحث باسم المشروع أو العميل أو الهاتف أو المحافظة أو المنفّذ…', 'aria-label': 'بحث في المشاريع', enterkeyhint: 'search',
         onInput: (e) => { F0.q = e.target.value; clearTimeout(search._t); search._t = setTimeout(draw, 120); } });
       const filters = [
-        sel('st', 'كل الحالات', [['in_progress', 'جارية'], ['not_started', 'لم تبدأ'], ['done', 'مكتملة'], ['overdue', 'فات موعدها'], ['behind', 'متأخرة عن الجدول'], ['late', 'كل المتأخرة'], ['attn', 'تحتاج انتباهك']]),
+        sel('st', 'كل الحالات', [['in_progress', 'جارية'], ['not_started', 'لم تبدأ'], ['done', 'مكتملة'], ['overdue', 'فات موعدها'], ['behind', 'متأخرة عن الجدول'], ['late', 'كل المتأخرة'], ['month', 'تسليم هذا الشهر'], ['attn', 'تحتاج انتباهك']]),
         sel('gov', 'كل المحافظات', [...GOVS.map(([g]) => [g, g]).sort((a, b) => a[0].localeCompare(b[0], 'ar')), ['-', 'بلا محافظة']]),
         sel('brand', 'كل الماركات', [...brands.map((b) => [b, b]), ...(rows.some((r) => !r.p.brand) ? [['غير محددة', 'غير محددة']] : [])]),
         sel('type', 'كل الأنواع', Object.entries(PTYPES)),
         sel('crew', 'كل المنفّذين', state.crews.map((c) => [c.id, `${c.name} (${KIND_AR[c.kind]})`]))
       ];
+      const stSel = filters[0];
       const reset = () => { Object.assign(F0, PF_DEFAULT, { sort: F0.sort, dir: F0.dir }); render(); };
       const clearBtn = h('button', { type: 'button', class: 'btn ghost sm', onClick: reset }, 'مسح التصفية');
       draw();
@@ -927,7 +937,7 @@
           h('div', { class: 'row' },
             h('button', { type: 'button', class: 'btn', title: 'تنزيل المشاريع الظاهرة كملف Excel', onClick: (e) => exportProjects(shown, rows, F0, e.currentTarget) }, 'تصدير Excel'),
             isStaff() ? h('button', { type: 'button', class: 'btn primary', onClick: newProject }, '+ مشروع جديد') : null)),
-        h('div', { class: 'pl-tools' }, h('div', { class: 'pl-search-wrap' }, search), h('div', { class: 'pl-filters' }, filters, clearBtn)),
+        h('div', { class: 'pl-tools' }, h('div', { class: 'pl-search-wrap' }, search), tabsBar, h('div', { class: 'pl-filters' }, filters, clearBtn)),
         count,
         h('div', { class: 'pl-table-wrap' }, h('table', { class: 'pl-table' }, h('caption', { class: 'sr-only' }, 'قائمة المشاريع. اضغط عنوان أي عمود للترتيب.'), h('thead', null, head), tbody)));
     }
