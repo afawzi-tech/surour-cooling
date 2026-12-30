@@ -58,6 +58,11 @@
           why: [code[n.unit_id] || '', n.description || ''].filter(Boolean) }));
       }
     });
+    (S.visits || []).filter((v) => v.status === 'scheduled').forEach((v) => {
+      const r = rows.find((x) => x.p.id === v.project_id);
+      if (r) ev.push({ date: v.visit_date, kind: 'visit', title: window.Visits.title(v), r, imp: v.visit_date < t || v.kind === 'emergency' ? 'h' : 'l',
+        why: [v.visit_time ? v.visit_time.slice(0, 5) : '', A.crewOf(v.crew_id)?.name || '', v.notes || ''].filter(Boolean) });
+    });
     return ev.sort((a, b) => a.date.localeCompare(b.date) || IMP_RANK[a.imp] - IMP_RANK[b.imp]);
   }
 

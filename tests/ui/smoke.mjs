@@ -24,7 +24,7 @@ const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const lim = { lim_pressure_drop: 0.02, lim_vacuum_max: 500, lim_vacuum_hold: 60, lim_charge_tol: 0.05 };
 const projects = [
   { id: ids.p1, client: 'بيت الاختبار', project_type: 'houses', unit_label: 'بيت', governorate: 'بغداد', city: 'الكرادة', brand: 'LG',
-    customer_name: 'عميل', customer_phone: '07700000000', start_date: day(-20), due_date: day(10), created_at: day(-20), ...lim },
+    customer_name: 'عميل', customer_phone: '07700000000', map_url: 'https://www.google.com/maps?q=33.31,44.36', start_date: day(-20), due_date: day(10), created_at: day(-20), ...lim },
   { id: ids.p2, client: 'مجمّع الاختبار', project_type: 'compound', unit_label: 'فيلا', governorate: 'البصرة', brand: 'Midea',
     start_date: day(-40), due_date: day(-1), created_at: day(-40), ...lim }
 ];
@@ -57,6 +57,8 @@ const TABLES = {
     mentions: [ids.admin], author: ids.tech, created_at: day(-1) }],
   notifications: [{ id: '80000000-0000-0000-0000-000000000001', user_id: ids.admin, kind: 'mention', title: 'فني تجربة ذكرك', body: 'المواد ناقصة',
     link: '#/project/' + ids.p1 + '/talk', read_at: null, created_at: day(-1) }],
+  site_visits: [{ id: 'a1000000-0000-0000-0000-000000000001', project_id: ids.p1, kind: 'maintenance', status: 'scheduled', visit_date: day(-1), visit_time: '09:00:00', crew_id: ids.crew, notes: 'فحص' },
+    { id: 'a1000000-0000-0000-0000-000000000002', project_id: ids.p2, kind: 'emergency', status: 'done', visit_date: day(-3), crew_id: null }],
   push_subscriptions: [], project_files: [{ id: '90000000-0000-0000-0000-000000000001', project_id: ids.p1, path: ids.p1 + '/a.pdf', name: 'العقد.pdf',
     kind: 'contract', size: 1000, staff_only: false, uploaded_by: ids.admin, created_at: day(-3) }]
 };
@@ -77,6 +79,7 @@ const server = createServer(async (req, res) => {
 const base = `http://localhost:${server.address().port}/`;
 
 const patched = [];
+let noVisits = false;   // القاعدة قبل ترحيل الزيارات
 let down = false, serverErr = false;   // يحاكي انقطاع الشبكة
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 async function session(page, who) {
@@ -92,6 +95,7 @@ async function session(page, who) {
     if (u.pathname.startsWith('/auth/v1/')) return json(u.pathname.endsWith('/user') ? user : tok);
     if (u.pathname.startsWith('/storage/')) return route.fulfill({ status: 404, body: '{}' });
     const name = u.pathname.split('/').pop();
+    if (noVisits && name === 'site_visits') return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST205', message: 'missing' }) });
     if (route.request().method() === 'PATCH' && name === 'unit_checks') { patched.push(route.request().postData()); return json((route.request().headers().accept || '').includes('vnd.pgrst.object') ? { result: 'pass' } : [{ result: 'pass' }]); }
     if (u.pathname.includes('/rpc/')) return json(RPC[name] ?? null);
     // تصفية بسيطة مثل PostgREST: ?عمود=eq.قيمة
@@ -106,7 +110,7 @@ async function session(page, who) {
 const ROUTES = ['home', 'projects', 'compounds', 'crews', 'techs', `techs/${ids.tech}`, 'reports', 'users', 'audit', 'backup',
   `project/${ids.p1}`, `project/${ids.p1}/settings`, `project/${ids.p2}`, `project/${ids.p2}/tracker`, `project/${ids.p2}/tests`,
   `project/${ids.p2}/ncr`, `project/${ids.p2}/guide`, `project/${ids.p2}/villa/${units[1].id}`,
-  'calendar', 'tasks', 'notifications', `project/${ids.p1}/tasks`, `project/${ids.p1}/talk`, `project/${ids.p1}/files`];
+  'calendar', 'map', 'visits', 'tasks', 'notifications', `project/${ids.p1}/tasks`, `project/${ids.p1}/talk`, `project/${ids.p1}/files`];
 
 const browser = await chromium.launch();
 const problems = [];
@@ -129,6 +133,38 @@ try {
       if (/حدث خطأ غير متوقع/.test(text)) problems.push(`${label}: ظهرت رسالة خطأ`);
       errs.splice(0).forEach((e) => problems.push(`${label}: ${e}`));
     }
+    await page.close();
+  }
+
+  // الخريطة: العلامة تظهر، واختيار نقطة من نموذج المشروع يكتب الرابط
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(String(e)));
+    await page.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ status: 404 }));
+    await session(page, 'admin');
+    await page.goto(base + '#/map');
+    await page.waitForSelector('.map-pin', { timeout: 10000 }).catch(() => problems.push('الخريطة: لم تظهر علامة المشروع'));
+    await page.evaluate((h) => { location.hash = h; }, `#/project/${ids.p1}/settings`);
+    await page.getByRole('button', { name: 'حدّد على الخريطة' }).click();
+    await page.waitForSelector('.map-box.pick .leaflet-tile-pane', { state: 'attached', timeout: 10000 });
+    await page.locator('.map-box.pick').click({ position: { x: 60, y: 60 } });
+    const url = await page.locator('.map-picker').locator('xpath=preceding-sibling::div[1]//input').inputValue();
+    if (!/^https:\/\/www\.google\.com\/maps\?q=-?[\d.]+,-?[\d.]+$/.test(url)) problems.push('الخريطة: الرابط لم يُكتب ' + url);
+    errs.forEach((e) => problems.push('الخريطة: ' + e));
+    await page.close();
+  }
+
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(String(e)));
+    noVisits = true;
+    await session(page, 'admin');
+    await page.goto(base + '#/visits');
+    await page.getByText('الزيارات غير مفعّلة بعد').waitFor({ timeout: 10000 }).catch(() => problems.push('الزيارات بلا جدول: لم تظهر رسالة عدم التفعيل'));
+    errs.forEach((e) => problems.push('الزيارات بلا جدول: ' + e));
+    noVisits = false;
     await page.close();
   }
 

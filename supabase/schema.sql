@@ -1548,7 +1548,8 @@ begin
     if new.crew_id is not null then update public.profiles set crew_id = null where id = new.id; end if;
     -- لم يعد فنياً: يُحذف منفّذه إذا ما انسند له شيء، وإلا يبقى غير فعّال حتى يبقى سجل أدائه
     if cid is not null then
-      if exists (select 1 from public.project_stages where crew_id = cid) or exists (select 1 from public.units where crew_id = cid) then
+      if exists (select 1 from public.project_stages where crew_id = cid) or exists (select 1 from public.units where crew_id = cid)
+         or exists (select 1 from public.site_visits where crew_id = cid) then
         update public.crews set active = false where id = cid;
       else
         delete from public.crews where id = cid;
@@ -1598,3 +1599,62 @@ create trigger profiles_pin_crew before update of crew_id on public.profiles for
 update public.profiles set full_name = full_name where role = 'technician'
   and not exists (select 1 from public.crews c where c.profile_id = profiles.id);
 
+
+-- ---------------------------------------------------------------------------
+-- الزيارات والصيانة (من فكرة تطبيق نيكسوس): موعد لمشروع، مع منفّذ (فني أو مقاول).
+-- المدير والمشرف يضيفون ويعدّلون، والفني يقرأ الزيارات المسندة له فقط.
+create table if not exists public.site_visits (
+  id          uuid primary key default gen_random_uuid(),
+  project_id  uuid not null references public.projects (id) on delete cascade,
+  kind        text not null default 'maintenance' check (kind in ('installation', 'maintenance', 'inspection', 'emergency')),
+  status      text not null default 'scheduled' check (status in ('scheduled', 'done', 'cancelled')),
+  visit_date  date not null,
+  visit_time  time,
+  crew_id     uuid references public.crews (id) on delete set null,
+  notes       text check (char_length(notes) <= 1000),
+  done_at     timestamptz,
+  created_by  uuid references public.profiles (id) on delete set null default auth.uid(),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists site_visits_project_idx on public.site_visits (project_id, visit_date);
+create index if not exists site_visits_date_idx on public.site_visits (status, visit_date);
+create index if not exists site_visits_crew_idx on public.site_visits (crew_id);
+create index if not exists site_visits_creator_idx on public.site_visits (created_by);
+
+create or replace function public.site_visit_stamp()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  new.notes := nullif(btrim(new.notes), '');
+  new.updated_at := now();
+  if tg_op = 'INSERT' then
+    new.created_by := auth.uid(); new.created_at := now();
+    new.done_at := case when new.status = 'done' then now() end;
+  else
+    -- المنشئ لا يتغيّر من الواجهة، لكن يُسمح بتفريغه عند حذف الحساب
+    if new.created_by is not null then new.created_by := old.created_by; end if;
+    new.created_at := old.created_at;
+    new.done_at := case when new.status <> 'done' then null when old.status = 'done' then old.done_at else now() end;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.site_visit_stamp() from public, anon, authenticated;
+drop trigger if exists site_visits_stamp on public.site_visits;
+create trigger site_visits_stamp before insert or update on public.site_visits
+  for each row execute function public.site_visit_stamp();
+drop trigger if exists audit_site_visits on public.site_visits;
+create trigger audit_site_visits after insert or update or delete on public.site_visits
+  for each row execute function public.write_audit();
+
+alter table public.site_visits enable row level security;
+revoke all on public.site_visits from anon;
+grant select, insert, update, delete on public.site_visits to authenticated;
+drop policy if exists visits_select on public.site_visits;
+create policy visits_select on public.site_visits for select to authenticated
+  using ((select public.is_staff()) or ((select public.app_role()) is not null and crew_id = (select public.my_crew())));
+drop policy if exists visits_insert on public.site_visits;
+create policy visits_insert on public.site_visits for insert to authenticated with check ((select public.is_staff()));
+drop policy if exists visits_update on public.site_visits;
+create policy visits_update on public.site_visits for update to authenticated using ((select public.is_staff())) with check ((select public.is_staff()));
+drop policy if exists visits_delete on public.site_visits;
+create policy visits_delete on public.site_visits for delete to authenticated using ((select public.is_staff()));

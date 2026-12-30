@@ -2210,3 +2210,27 @@ select { -webkit-appearance: none; appearance: none; padding-inline-end: 36px;
   font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgb(0 0 0 / .18); cursor: pointer; }
 .ob-pill.off { background: var(--navy, #143656); color: #fff; border-color: transparent; }
 @media (min-width: 761px) { .ob-pill { bottom: 18px; inset-inline-start: 18px; inset-inline-end: auto; margin-inline: 0; } }
+
+/* ---------- خريطة المشاريع ---------- */
+.map-page, .visits-page { display: flex; flex-direction: column; gap: 14px; }
+.map-box { height: min(62vh, 620px); border-radius: var(--radius); border: 1px solid var(--line); overflow: hidden; direction: ltr; isolation: isolate; }
+.map-box.pick { height: 260px; }
+.map-pin, .map-dot { border-radius: 50%; background: #1d6fa5; }
+.map-pin { border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
+.map-dot { display: inline-block; width: 10px; height: 10px; margin-inline-end: 6px; }
+.map-dot.all { display: none; }
+.map-pin.active, .map-dot.active { background: #1e8a5a; }
+.map-pin.late, .map-dot.late { background: #c0392b; }
+.map-pin.done, .map-dot.done { background: #6b7a86; }
+.map-pop { display: flex; flex-direction: column; gap: 4px; font-family: var(--f-body); font-size: var(--fs-md); text-align: right; }
+.map-missing { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0; list-style: none; }
+
+/* ---------- الزيارات والصيانة ---------- */
+.visit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.visit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.visit.late, .visit.urgent { border-inline-start: 4px solid #c0392b; }
+.visit-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.visit-main small { color: var(--muted); font-size: var(--fs-sm); }
+.visit-main p { margin: 0; overflow-wrap: anywhere; }
+.visit-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.visits-box { margin-top: 14px; }
