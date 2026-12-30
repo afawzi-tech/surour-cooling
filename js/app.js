@@ -20,7 +20,7 @@
 
   const state = {
     sb: null, user: null, profile: null,
-    projects: [], checkpoints: [], crews: [],
+    projects: [], checkpoints: [], crews: [], visits: null,
     crewUnits: [],    // وحدات المجمّعات المسندة لكل منفّذ (عرض crew_unit_stats)
     stages: {},       // لكل مشروع: { checkpoint: صف المرحلة }
     requests: [],     // تقارير الفنيين (المعلّقة + آخر 30 يوماً)
@@ -70,7 +70,7 @@
       state.sb.from('crews').select('*').order('name'),
       fetchAll((a, b) => state.sb.from('stage_requests').select('*').or(`status.eq.pending,requested_at.gte.${since}`).order('requested_at', { ascending: false }).order('id').range(a, b)),
       state.sb.from('profiles').select('id, full_name'),
-      loadCrewUnits()]);
+      loadCrewUnits(), window.Visits?.load(uid)]);
     if (projects.error) throw projects.error;
     if (cps.error) throw cps.error;
     if (state.user?.id !== uid) return;   // خرج المستخدم أو تبدّل أثناء التحميل: لا نكتب بياناته
@@ -145,7 +145,7 @@
       if (event === 'SIGNED_OUT') {
         // لا يبقى شيء من بيانات المستخدم السابق لمن يدخل بعده على نفس الجهاز
         for (const k of Object.keys(state)) if (k.startsWith('_')) delete state[k];
-        Object.assign(state, { user: null, profile: null, projects: [], data: {}, stages: {}, crews: [], crewUnits: [], requests: [], people: {}, tasks: [], taskReqs: [], staffList: [], tasksReady: false, notes: [], notesReady: false });
+        Object.assign(state, { user: null, profile: null, projects: [], data: {}, stages: {}, crews: [], visits: null, crewUnits: [], requests: [], people: {}, tasks: [], taskReqs: [], staffList: [], tasksReady: false, notes: [], notesReady: false });
         render();
       }
       else if (event === 'SIGNED_IN' && session && session.user.id !== state.user?.id) setTimeout(() => startSession(session.user), 0);
@@ -263,6 +263,8 @@
     backup: ['M12 3v12', 'M7 10l5 5 5-5', 'M4 19h16'],
     techs: ['M4 20V10', 'M10 20V4', 'M16 20v-7', 'M22 20H2'],
     reports: ['M9 4h6v3H9z', 'M7 5H5v16h14V5h-2', 'M8 12l2.5 2.5L16 9', 'M8 18h8'],
+    map: ['M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z', 'M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'],
+    visits: ['M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.5 2.5-2.5-.5-.5-2.5z'],
     calendar: ['M4 5h16v16H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4', 'M8 14h2', 'M14 14h2', 'M8 18h2'],
     tasks: ['M4 5h4v4H4z', 'M4 15h4v4H4z', 'M11 7h9', 'M11 17h9', 'M5 7l1 1 2-2'],
     search: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M21 21l-5-5'],
@@ -309,6 +311,8 @@
       ['tasks', isStaff() ? 'المهام' : 'مهامي', !!window.Tasks],
       ['crews', 'الفنيون والمقاولون', true],
       ['calendar', 'تقويم المواعيد', true],
+      ['map', 'خريطة المشاريع', !!window.MapView],
+      ['visits', 'الزيارات والصيانة', !!window.Visits],
       ['techs', isStaff() ? 'أداء الفنيين' : 'أدائي', true],
       ['compounds', 'المجمّعات السكنية', true],
       ['reports', 'سجل التقارير', true],
@@ -317,7 +321,7 @@
       ['backup', 'نسخة احتياطية', isStaff()]
     ].filter((x) => x[2]);
     const stay = (k) => (k === 'home' ? () => { state._stayHome = true; } : null);
-    const SHORT = { tasks: isStaff() ? 'المهام' : 'مهامي', calendar: 'المواعيد', home: 'اللوحة', crews: 'المنفّذون', compounds: 'المجمّعات', techs: isStaff() ? 'الأداء' : 'أدائي' };
+    const SHORT = { map: 'الخريطة', visits: 'الزيارات', tasks: isStaff() ? 'المهام' : 'مهامي', calendar: 'المواعيد', home: 'اللوحة', crews: 'المنفّذون', compounds: 'المجمّعات', techs: isStaff() ? 'الأداء' : 'أدائي' };
     const link = ([k, l]) => h('a', { href: '#/' + k, class: navOn === k ? 'on' : '', 'aria-current': navOn === k ? 'page' : null, onClick: stay(k), 'aria-label': l }, icon(k),
       h('span', { class: 'nl-full' }, l), SHORT[k] ? h('span', { class: 'nl-short', 'aria-hidden': 'true' }, SHORT[k]) : null);
     const me = h('div', { class: 'side-me' },
@@ -1268,7 +1272,8 @@
       field('الماركة', el.brand), field('الطنّية (طن تبريد)', el.tons, { hint: 'مجموع طنّية المنظومة في المشروع، يقبل كسراً مثل 7.5' }), field('نوع المشروع', el.type), labelF, dl,
       h('h3', { class: 'fg-title wide' }, 'العميل والموقع'),
       field('اسم العميل', el.cust), field('هاتف العميل', el.phone), field('عنوان الموقع', el.addr, { wide: true }),
-      field('رابط الموقع على الخريطة', el.map, { wide: true, hint: 'افتح الموقع في خرائط Google، واضغط مشاركة، وانسخ الرابط' }),
+      field('رابط الموقع على الخريطة', el.map, { wide: true, hint: 'الصق رابطاً من خرائط Google، أو حدّد النقطة على الخريطة' }),
+      window.MapView ? window.MapView.picker(el.map) : null,
       h('h3', { class: 'fg-title wide' }, 'العقد والمواعيد'),
       field('تاريخ العقد', el.contract), field('تاريخ البدء المخطط', el.start), field('تاريخ التسليم', el.due, { hint: 'يصير المشروع متأخراً إذا فات هذا التاريخ ولم يكتمل' }));
     const tonsVal = () => {
@@ -1604,10 +1609,10 @@
         try {
           // ترتيب ثابت بالمفتاح الأساسي حتى لا تُفوَّت أسطر أو تتكرر بين الدفعات، والمشاريع تُجلب الآن لا من الذاكرة
           const all = (t, ...keys) => fetchAll((a, b) => keys.reduce((q, k) => q.order(k), state.sb.from(t).select('*')).range(a, b));
-          const [projects, units, checks, tests, ncrs, stages, crews, materials] = await Promise.all([all('projects', 'id'), all('units', 'id'), all('unit_checks', 'unit_id', 'checkpoint'),
-            all('test_records', 'unit_id'), all('ncrs', 'id'), all('project_stages', 'project_id', 'checkpoint'), all('crews', 'id'), all('materials', 'id')]);
+          const [projects, units, checks, tests, ncrs, stages, crews, materials, visits] = await Promise.all([all('projects', 'id'), all('units', 'id'), all('unit_checks', 'unit_id', 'checkpoint'),
+            all('test_records', 'unit_id'), all('ncrs', 'id'), all('project_stages', 'project_id', 'checkpoint'), all('crews', 'id'), all('materials', 'id'), state.visits ? all('site_visits', 'id') : []]);
           save({ app: 'surour-vrf-qc', version: 4, exported_at: new Date().toISOString(),
-            projects, project_stages: stages, crews, units, unit_checks: checks, test_records: tests, ncrs, materials }, `surour-backup-${stamp()}.json`);
+            projects, project_stages: stages, crews, units, unit_checks: checks, test_records: tests, ncrs, site_visits: visits, materials }, `surour-backup-${stamp()}.json`);
           toast('تم التنزيل');
         } catch (e) { fail(e); }
         btn.disabled = false;

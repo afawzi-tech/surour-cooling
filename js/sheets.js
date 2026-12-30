@@ -74,6 +74,7 @@
         h('nav', { class: 'sheet-tabs', 'aria-label': 'أوراق المشروع' }, SHEETS.map(([k, ar, en]) =>
           h('a', { href: `#/project/${p.id}/${k}`, class: 'sheet-tab' + (k === tab ? ' on' : ''), title: en, 'aria-current': k === tab ? 'page' : null }, k === 'tracker' ? 'متابعة ' + W.theMany : ar))),
         h('div', { class: 'sheet' }, body),
+        tab === 'dashboard' && window.Visits ? window.Visits.projectBox(p) : null,
         bottomNav(p, tab));
     }
   };
@@ -164,6 +165,7 @@
       h('div', { class: 'sheet' }, tab === 'settings' ? settingsPanel(p, false) : tab === 'tasks' ? window.Tasks.projectPanel(p)
         : tab === 'talk' ? window.Collab.talkPanel(p) : tab === 'files' ? window.Collab.filesPanel(p) : stagesSheet(p)),
       // تفاصيل العميل والعقد مطوية تحت المراحل، حتى تبقى "المرحلة الحالية" أول ما يُرى
+      tab === 'stages' && window.Visits ? window.Visits.projectBox(p) : null,
       tab === 'settings' ? null : clientCard(p, sp));
   }
 

@@ -129,6 +129,20 @@
   const todayStr = () => new Date().toLocaleDateString('en-CA');
   // روابط الخرائط المسموحة فقط (نفس شرط الخادم في schema.sql)
   const MAP_URL = /^https:\/\/((www\.)?google\.(com|[a-z]{2})(\.[a-z]{2})?\/maps|maps\.google\.(com|[a-z]{2})(\.[a-z]{2})?|maps\.app\.goo\.gl|goo\.gl\/maps|(www\.|ul\.)?waze\.com|maps\.apple\.com)([/?#][^\s<>"]*)?$/i;
+  // إحداثيات من رابط خريطة (Google وWaze وApple). الروابط المختصرة لا تحمل إحداثيات فتعيد null
+  function latLng(url) {
+    let s = String(url || '');
+    try { s = decodeURIComponent(s); } catch (e) { /* رابط فيه % غير صالحة */ }
+    const n = '(-?\\d{1,3}(?:\\.\\d+)?)';
+    const forms = [`!3d${n}!4d${n}`, `[?&](?:q|query|ll|destination|daddr)=(?:loc:)?${n},\\s*\\+?${n}`, `/(?:search|place|dir)/${n},\\s*\\+?${n}`, `@${n},${n}`];
+    for (const f of forms) {
+      const m = s.match(new RegExp(f));
+      if (!m) continue;
+      const lat = Number(m[1]), lng = Number(m[2]);
+      if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return [lat, lng];
+    }
+    return null;
+  }
   const dayDiff = (a, b) => Math.round((new Date(a) - new Date(b)) / 86400000);
   function schedule(p, pct, status, today) {
     const t = today || todayStr();
@@ -158,7 +172,7 @@
   const strongEnough = (p) => p.length >= 8 && p.length <= 72 && /[0-9]/.test(p) && /[A-Za-z]/.test(p);
 
   const Core = { ROLES, GOVS, PTYPES, isCompound, BRAND_SUGGEST, UNIT_WORDS, unitWords, unitCount, RES, RES_AR, STATUS_AR, STAGE_AR,
-    F, openNcrsOf, pctText, progress, BEHIND_GAP, MAP_URL, todayStr, dayDiff, schedule, daysAr, dueText, cntAr, norm, digits, strongEnough };
+    F, openNcrsOf, pctText, progress, BEHIND_GAP, MAP_URL, latLng, todayStr, dayDiff, schedule, daysAr, dueText, cntAr, norm, digits, strongEnough };
   g.Core = Core;
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
 })(typeof window !== 'undefined' ? window : globalThis);
