@@ -15,10 +15,20 @@
   const TABS = [['scheduled', 'القادمة'], ['done', 'المنجزة'], ['cancelled', 'الملغاة']];
 
   async function load(uid) {
-    const r = await S.sb.from('site_visits').select('*').order('visit_date').order('visit_time').limit(1000);
+    let data;
+    try { data = await all(); }
+    catch (e) {
+      // خطأ مؤقت: تبقى البيانات السابقة وتظهر رسالة، ولا يُعامل كأن الجدول غير موجود
+      data = missing(e) ? null : S.visits || [];
+      if (data) A.fail(e);
+    }
     if (S.user?.id !== uid) return;
-    S.visits = r.error ? null : r.data;
+    S.visits = data;
   }
+  const missing = (e) => e?.code === 'PGRST205' || e?.code === '42P01';
+  const all = () => A.fetchAll((a, b) => S.sb.from('site_visits').select('*').order('visit_date').order('id').range(a, b));
+  // للنسخة الاحتياطية: من القاعدة مباشرة، ولا يُتسامح إلا مع عدم وجود الجدول
+  const exportRows = () => all().catch((e) => { if (missing(e)) return []; throw e; });
 
   const sorted = (list) => list.slice().sort((a, b) => (a.visit_date + (a.visit_time || '')).localeCompare(b.visit_date + (b.visit_time || '')));
   const title = (v) => 'زيارة ' + KIND[v.kind];
@@ -112,5 +122,5 @@
     return list.length ? h('section', { class: 'card visits-box' }, h('h2', null, `زياراتك القادمة (${num(list.length)})`), h('ul', { class: 'visit-list' }, list.map((v) => row(v)))) : null;
   }
 
-  window.Visits = { load, projectBox, techBox, title };
+  window.Visits = { load, exportRows, projectBox, techBox, title };
 })();

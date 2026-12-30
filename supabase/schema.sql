@@ -1548,7 +1548,8 @@ begin
     if new.crew_id is not null then update public.profiles set crew_id = null where id = new.id; end if;
     -- لم يعد فنياً: يُحذف منفّذه إذا ما انسند له شيء، وإلا يبقى غير فعّال حتى يبقى سجل أدائه
     if cid is not null then
-      if exists (select 1 from public.project_stages where crew_id = cid) or exists (select 1 from public.units where crew_id = cid) then
+      if exists (select 1 from public.project_stages where crew_id = cid) or exists (select 1 from public.units where crew_id = cid)
+         or exists (select 1 from public.site_visits where crew_id = cid) then
         update public.crews set active = false where id = cid;
       else
         delete from public.crews where id = cid;

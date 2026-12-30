@@ -23,6 +23,10 @@ delete from public.site_visits;
 reset role;
 select pg_temp.ok((select count(*) = 2 and count(*) filter (where status = 'cancelled') = 0 from public.site_visits), 'الفني لا يعدّل ولا يحذف');
 
+update public.profiles set role = 'supervisor' where id = :'T';
+select pg_temp.ok((select count(*) = 1 from public.site_visits where crew_id is not null), 'تغيير دور الفني لا يمسح منفّذ زياراته');
+update public.profiles set role = 'technician' where id = :'T';
+
 select pg_temp.login(:'X');
 select pg_temp.ok((select count(*) = 0 from public.site_visits), 'الموقوف لا يرى شيئاً');
 reset role;

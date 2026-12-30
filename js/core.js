@@ -134,7 +134,10 @@
     let s = String(url || '');
     try { s = decodeURIComponent(s); } catch (e) { /* رابط فيه % غير صالحة */ }
     const n = '(-?\\d{1,3}(?:\\.\\d+)?)';
-    const forms = [`!3d${n}!4d${n}`, `[?&](?:q|query|ll|destination|daddr)=(?:loc:)?${n},\\s*\\+?${n}`, `/(?:search|place|dir)/${n},\\s*\\+?${n}`, `@${n},${n}`];
+    // رابط الاتجاهات: الموقع هو آخر نقطة (الوجهة) لا نقطة الانطلاق
+    const route = s.match(/\/dir\/([^?@]*)/);
+    if (route) s = '/place/' + (route[1].split('/').filter((x) => x && !x.startsWith('data=')).pop() || '') + s.slice(route.index + route[0].length);
+    const forms = [`!3d${n}!4d${n}`, `[?&](?:q|query|ll|destination|daddr)=(?:loc:)?${n},\\s*\\+?${n}`, `/(?:search|place)/${n},\\s*\\+?${n}`, `@${n},${n}`];
     for (const f of forms) {
       const m = s.match(new RegExp(f));
       if (!m) continue;

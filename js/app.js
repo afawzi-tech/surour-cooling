@@ -382,7 +382,7 @@
     let y0 = null, dy = 0;
     const tip = h('div', { class: 'ptr', 'aria-hidden': 'true' }, h('span', null, '↻'));
     document.body.appendChild(tip);
-    window.addEventListener('touchstart', (e) => { y0 = window.scrollY <= 0 && !document.getElementById('dialog').open ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+    window.addEventListener('touchstart', (e) => { y0 = window.scrollY <= 0 && !document.getElementById('dialog').open && !e.target.closest?.('.map-box') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
     window.addEventListener('touchmove', (e) => {
       if (y0 === null) return;
       dy = Math.max(0, e.touches[0].clientY - y0);
@@ -1610,7 +1610,7 @@
           // ترتيب ثابت بالمفتاح الأساسي حتى لا تُفوَّت أسطر أو تتكرر بين الدفعات، والمشاريع تُجلب الآن لا من الذاكرة
           const all = (t, ...keys) => fetchAll((a, b) => keys.reduce((q, k) => q.order(k), state.sb.from(t).select('*')).range(a, b));
           const [projects, units, checks, tests, ncrs, stages, crews, materials, visits] = await Promise.all([all('projects', 'id'), all('units', 'id'), all('unit_checks', 'unit_id', 'checkpoint'),
-            all('test_records', 'unit_id'), all('ncrs', 'id'), all('project_stages', 'project_id', 'checkpoint'), all('crews', 'id'), all('materials', 'id'), state.visits ? all('site_visits', 'id') : []]);
+            all('test_records', 'unit_id'), all('ncrs', 'id'), all('project_stages', 'project_id', 'checkpoint'), all('crews', 'id'), all('materials', 'id'), window.Visits ? window.Visits.exportRows() : []]);
           save({ app: 'surour-vrf-qc', version: 4, exported_at: new Date().toISOString(),
             projects, project_stages: stages, crews, units, unit_checks: checks, test_records: tests, ncrs, site_visits: visits, materials }, `surour-backup-${stamp()}.json`);
           toast('تم التنزيل');

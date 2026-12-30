@@ -156,5 +156,6 @@ test('إحداثيات من رابط الخريطة', () => {
   for (const u of ['https://www.google.com/maps?q=30.5081,47.7835', 'https://www.google.com/maps/@30.5081,47.7835,15z',
     'https://www.google.com/maps/place/x/@1,2,3z/data=!3d30.5081!4d47.7835', 'https://maps.apple.com/?ll=30.5081,47.7835',
     'https://waze.com/ul?ll=30.5081%2C47.7835', 'https://www.google.com/maps/search/30.5081,+47.7835']) assert.deepEqual(C.latLng(u), at, u);
+  assert.deepEqual(C.latLng('https://www.google.com/maps/dir/33.31,44.36/30.5081,47.7835/@31,45,7z'), at);
   for (const u of ['https://maps.app.goo.gl/abc123', '', null, 'https://www.google.com/maps?q=200,47', 'https://www.google.com/maps?q=%']) assert.equal(C.latLng(u), null, String(u));
 });

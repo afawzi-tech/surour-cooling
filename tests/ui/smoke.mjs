@@ -79,6 +79,7 @@ const server = createServer(async (req, res) => {
 const base = `http://localhost:${server.address().port}/`;
 
 const patched = [];
+let noVisits = false;   // القاعدة قبل ترحيل الزيارات
 let down = false, serverErr = false;   // يحاكي انقطاع الشبكة
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 async function session(page, who) {
@@ -94,6 +95,7 @@ async function session(page, who) {
     if (u.pathname.startsWith('/auth/v1/')) return json(u.pathname.endsWith('/user') ? user : tok);
     if (u.pathname.startsWith('/storage/')) return route.fulfill({ status: 404, body: '{}' });
     const name = u.pathname.split('/').pop();
+    if (noVisits && name === 'site_visits') return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST205', message: 'missing' }) });
     if (route.request().method() === 'PATCH' && name === 'unit_checks') { patched.push(route.request().postData()); return json((route.request().headers().accept || '').includes('vnd.pgrst.object') ? { result: 'pass' } : [{ result: 'pass' }]); }
     if (u.pathname.includes('/rpc/')) return json(RPC[name] ?? null);
     // تصفية بسيطة مثل PostgREST: ?عمود=eq.قيمة
@@ -150,6 +152,19 @@ try {
     const url = await page.locator('.map-picker').locator('xpath=preceding-sibling::div[1]//input').inputValue();
     if (!/^https:\/\/www\.google\.com\/maps\?q=-?[\d.]+,-?[\d.]+$/.test(url)) problems.push('الخريطة: الرابط لم يُكتب ' + url);
     errs.forEach((e) => problems.push('الخريطة: ' + e));
+    await page.close();
+  }
+
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(String(e)));
+    noVisits = true;
+    await session(page, 'admin');
+    await page.goto(base + '#/visits');
+    await page.getByText('الزيارات غير مفعّلة بعد').waitFor({ timeout: 10000 }).catch(() => problems.push('الزيارات بلا جدول: لم تظهر رسالة عدم التفعيل'));
+    errs.forEach((e) => problems.push('الزيارات بلا جدول: ' + e));
+    noVisits = false;
     await page.close();
   }
 
